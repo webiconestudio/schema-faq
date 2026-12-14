@@ -1,0 +1,7 @@
+extruct>=0.18
+requests>=2.32
+beautifulsoup4>=4.12
+lxml>=5
+PyYAML>=6
+# Opcional, solo para --renderizar:
+# playwright>=1.45

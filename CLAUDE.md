@@ -1,0 +1,37 @@
+# CLAUDE.md — Evaluador de schema y FAQ
+Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de una web, genera un informe HTML/CSV y propone el JSON-LD corregido.
+
+## Stack
+- Python 3.10+ (probado con 3.15) en `.venv`
+- extruct (microdatos y RDFa), BeautifulSoup + lxml, requests, PyYAML
+- Playwright opcional (`--renderizar`)
+
+## Arquitectura
+- `evaluar.py`: comando único. Descarga cada página una vez y pasa por los dos módulos.
+- `reglas.yaml`: tipos, obligatorias/recomendadas/sugerencias, retirados, tipos específicos por palabras y textos de cada propiedad. Nada de reglas en el código.
+- `schemafaq/comun.py`: `Hallazgo`, `Pagina`, descarga (URL, archivo .html local, sitemap, lista .txt), comprobador de enlaces.
+- `schemafaq/extraccion.py`: bloques con sintaxis y origen (Yoast, Rank Math, Elementor…) y lista plana de nodos.
+- `schemafaq/vocabulario.py`: vocabulario de schema.org descargado a `cache/`.
+- `schemafaq/schema.py`: `evaluar()` (hallazgos) y `proponer()` (grafo unificado + `_sanear` que corrige formatos sin inventar).
+- `schemafaq/faq.py`: detección de FAQ visibles, marcado, forma de respuestas, cruce con CSV de Search Console.
+- `schemafaq/cuestionario.py`: datos del negocio encontrados y `clientes/cuestionario-<cliente>.json`.
+- `schemafaq/informe.py`: `informe.html` y `resumen.csv`.
+- Salidas en `informes/` y cuestionarios en `clientes/` (ambos fuera de git, son datos de clientes).
+
+## Comandos
+- Instalar: `py -3 -m venv .venv` y `.venv\Scripts\python -m pip install -r requirements.txt`
+- Ejecutar: `.venv\Scripts\python evaluar.py <url|lista.txt|sitemap.xml|archivo.html> [--cliente X] [--gsc datos.csv]`
+- Prueba sin red: `.venv\Scripts\python evaluar.py ejemplos\lista.txt --sin-enlaces --gsc ejemplos\gsc-ejemplo.csv`
+
+## Decisiones
+- 2026-12-14: las pruebas usan páginas ficticias en `ejemplos/` (dominios .example); las webs de clientes las lanza el usuario, por la norma de no hacer recogidas en este PC.
+- 2026-12-14: el cuestionario manda sobre el marcado en la propuesta, y el teléfono visible (enlace tel:) va antes que el marcado, porque Google exige que lo marcado se vea.
+- 2026-12-14: la propuesta corrige solo lo deducible (fecha dd/mm/aaaa a ISO, precio «1.890 €» a 1890 + EUR, URLs relativas, +34, quitar propiedades inexistentes y valoraciones que no se ven); lo demás queda como [PENDIENTE].
+- 2026-12-14: un script con dos módulos (schema y FAQ) que comparten la descarga, como pide el briefing.
+
+## Patrones reutilizables
+- **Reglas en YAML con herencia**: `reglas_para()` en `schemafaq/schema.py` busca el ancestro más cercano en schema.org con reglas (Restaurant → LocalBusiness).
+- **Hallazgo en lenguaje llano**: cada hallazgo lleva mensaje, por qué importa y cómo arreglarlo (`Hallazgo` en `comun.py`).
+
+## Última actualización
+2026-12-14

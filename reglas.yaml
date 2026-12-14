@@ -1,0 +1,366 @@
+# Reglas del evaluador de schema y FAQ.
+# Este archivo se puede editar sin programar: cuando Google cambie la lista de
+# resultados enriquecidos, se actualiza aquí y el script lo usa en la siguiente ejecución.
+#
+# Por cada tipo:
+#   google:        activo | retirado | sin_resultado   (aspecto especial en Google)
+#   nota_google:   texto que se muestra en el informe cuando el tipo está retirado o es especial
+#   obligatorias:  si faltan -> Error (y en la propuesta quedan como [PENDIENTE: ...])
+#   una_de:        listas de propiedades de las que hace falta al menos una (Error si no hay ninguna)
+#   recomendadas:  si faltan -> Aviso
+#   sugerencias:   si faltan -> Sugerencia
+#   hereda:        tipo cuyas reglas se aplican también (p. ej. Restaurant hereda LocalBusiness)
+
+actualizado: "2026-12-14"
+
+tipos:
+  Organization:
+    prioridad: alta
+    google: activo
+    recomendadas: [name, url, logo, sameAs]
+    sugerencias: [telephone, email, address, legalName, taxID, foundingDate, description]
+
+  LocalBusiness:
+    prioridad: alta
+    google: activo
+    hereda: Organization
+    obligatorias: [name, address]
+    recomendadas: [telephone, url, image, geo, openingHoursSpecification, priceRange]
+    sugerencias: [areaServed, sameAs, logo, email]
+
+  WebSite:
+    prioridad: alta
+    google: sin_resultado
+    nota_google: "No da aspecto especial en Google, pero ordena el resto del marcado."
+    recomendadas: [name, url, publisher]
+    sugerencias: [inLanguage]
+
+  WebPage:
+    prioridad: alta
+    google: sin_resultado
+    nota_google: "No da aspecto especial en Google, pero conecta la página con la web y la empresa."
+    recomendadas: [name, url, isPartOf]
+    sugerencias: [breadcrumb, inLanguage, about, primaryImageOfPage]
+
+  BreadcrumbList:
+    prioridad: alta
+    google: activo
+    obligatorias: [itemListElement]
+
+  ListItem:
+    prioridad: alta
+    google: activo
+    obligatorias: [position, name]
+    recomendadas: [item]
+
+  Service:
+    prioridad: alta
+    google: sin_resultado
+    nota_google: "No da aspecto especial en Google, pero explica a buscadores y asistentes de IA qué servicio se ofrece y dónde."
+    recomendadas: [name, description, provider, areaServed]
+    sugerencias: [serviceType, offers, image]
+
+  Product:
+    prioridad: alta
+    google: activo
+    obligatorias: [name]
+    una_de: [[offers, review, aggregateRating]]
+    recomendadas: [image, description, sku, brand]
+    sugerencias: [gtin, mpn]
+
+  Offer:
+    prioridad: alta
+    google: activo
+    obligatorias: [price, priceCurrency]
+    recomendadas: [availability, url]
+    sugerencias: [priceValidUntil, itemCondition]
+
+  AggregateRating:
+    prioridad: media
+    google: activo
+    obligatorias: [ratingValue]
+    una_de: [[ratingCount, reviewCount]]
+    recomendadas: [bestRating]
+
+  Review:
+    prioridad: media
+    google: activo
+    nota_google: "Google no muestra estrellas de reseñas que una empresa publica sobre sí misma (LocalBusiness u Organization)."
+    obligatorias: [author, reviewRating]
+    recomendadas: [itemReviewed, datePublished]
+
+  Article:
+    prioridad: media
+    google: activo
+    recomendadas: [headline, image, datePublished, dateModified, author]
+    sugerencias: [publisher, mainEntityOfPage]
+
+  BlogPosting:
+    prioridad: media
+    google: activo
+    hereda: Article
+
+  NewsArticle:
+    prioridad: media
+    google: activo
+    hereda: Article
+
+  Event:
+    prioridad: media
+    google: activo
+    obligatorias: [name, startDate, location]
+    recomendadas: [endDate, eventStatus, eventAttendanceMode, image, description, offers, organizer]
+    sugerencias: [performer]
+
+  Course:
+    prioridad: media
+    google: activo
+    nota_google: "Google solo lo usa en la lista de cursos; la ficha «Course Info» se retiró en 2025."
+    obligatorias: [name, description]
+    recomendadas: [provider]
+    sugerencias: [offers, hasCourseInstance]
+
+  FAQPage:
+    prioridad: media
+    google: retirado
+    nota_google: "Desde mayo de 2026 Google no muestra las FAQ como resultado enriquecido en ninguna web. El marcado sigue ayudando a buscadores y asistentes de IA a entender las preguntas."
+    obligatorias: [mainEntity]
+
+  Question:
+    prioridad: media
+    google: retirado
+    obligatorias: [name, acceptedAnswer]
+
+  Answer:
+    prioridad: media
+    google: retirado
+    obligatorias: [text]
+
+  VideoObject:
+    prioridad: baja
+    google: activo
+    obligatorias: [name, thumbnailUrl, uploadDate]
+    recomendadas: [description, duration, contentUrl, embedUrl]
+
+  ImageObject:
+    prioridad: baja
+    google: activo
+    una_de: [[url, contentUrl]]
+    sugerencias: [license, creator, creditText, copyrightNotice]
+
+  Person:
+    prioridad: baja
+    google: activo
+    obligatorias: [name]
+    sugerencias: [jobTitle, url, image, sameAs, worksFor]
+
+  ProfilePage:
+    prioridad: baja
+    google: activo
+    obligatorias: [mainEntity]
+
+  HowTo:
+    prioridad: baja
+    google: retirado
+    nota_google: "Google ya no muestra HowTo como resultado enriquecido. No es un error: sigue ayudando a entender la página."
+
+# Tipos que Google ya no muestra como resultado enriquecido (además de los marcados arriba como retirado).
+retirados:
+  ClaimReview: "Retirado por Google en 2025."
+  VehicleListing: "Retirado por Google en 2025."
+  SpecialAnnouncement: "Retirado por Google en 2025."
+  EstimatedSalary: "Retirado por Google en 2025."
+  LearningResource: "Retirado por Google en 2025."
+  Book: "Las acciones de libro se retiraron en 2025."
+  HowTo: "Retirado por Google."
+  FAQPage: "Desde mayo de 2026 Google no muestra las FAQ como resultado enriquecido."
+
+# Tipos de empresa: se tratan como «la empresa» para buscar duplicados y conflictos.
+tipos_empresa: [Organization, LocalBusiness, Corporation, EducationalOrganization, NGO, Store,
+  Restaurant, HVACBusiness, Plumber, AutoRepair, AutoDealer, ProfessionalService, HairSalon,
+  ExerciseGym, TattooParlor, HomeAndConstructionBusiness, Electrician, FoodEstablishment,
+  CafeOrCoffeeShop, Bakery, BarOrPub, HealthAndBeautyBusiness, LegalService, Dentist,
+  MedicalBusiness, TravelAgency, LodgingBusiness, Hotel, SportsActivityLocation]
+
+# Sugerencias de tipo más específico. Si la página es de un tipo general y su texto
+# contiene alguna de las palabras, se propone el tipo concreto.
+especificos:
+  - de: [LocalBusiness, Organization]
+    palabras: [pizzería, restaurante, carta del día, menú del día]
+    proponer: Restaurant
+  - de: [LocalBusiness, Organization]
+    palabras: [cafetería]
+    proponer: CafeOrCoffeeShop
+  - de: [LocalBusiness, Organization]
+    palabras: [taller mecánico, reparación de coches, chapa y pintura, cambio de aceite]
+    proponer: AutoRepair
+  - de: [LocalBusiness, Organization]
+    palabras: [calderas, calefacción, climatización, aire acondicionado, aerotermia]
+    proponer: HVACBusiness
+  - de: [LocalBusiness, Organization]
+    palabras: [fontanería, fontanero]
+    proponer: Plumber
+  - de: [LocalBusiness, Organization]
+    palabras: [peluquería, barbería]
+    proponer: HairSalon
+  - de: [LocalBusiness, Organization]
+    palabras: [gimnasio]
+    proponer: ExerciseGym
+  - de: [LocalBusiness, Organization]
+    palabras: [estudio de tatuajes, tatuaje]
+    proponer: TattooParlor
+  - de: [LocalBusiness, Organization]
+    palabras: [agencia de marketing, agencia de publicidad, diseño web, posicionamiento seo]
+    proponer: ProfessionalService
+  - de: [LocalBusiness, Organization]
+    palabras: [camperización, camperizaciones, autocaravana]
+    proponer: AutoRepair
+  - de: [Organization]
+    palabras: [tienda online, añadir al carrito, carrito]
+    proponer: OnlineStore
+
+# Señales de que una página necesita cierto tipo y no lo tiene (Sugerencia).
+paginas:
+  servicio:
+    ruta: [servicio, servicios, diseno-web, posicionamiento, seo, calderas, camperizacion, reparacion, instalacion]
+    tipo: Service
+  articulo:
+    og_type: article
+    tipo: BlogPosting
+  producto:
+    og_type: product
+    tipo: Product
+
+# Propiedades con fecha: tienen que ir en formato ISO 8601 (2026-12-14 o 2026-12-14T10:00:00+01:00).
+propiedades_fecha: [datePublished, dateModified, dateCreated, uploadDate, startDate, endDate,
+  validFrom, validThrough, priceValidUntil, foundingDate, birthDate, availabilityStarts, availabilityEnds]
+
+# Propiedades que son enlaces o imágenes y se comprueban (que respondan 200).
+propiedades_url: [url, item, sameAs, contentUrl, embedUrl, mainEntityOfPage]
+propiedades_imagen: [image, logo, thumbnailUrl, primaryImageOfPage]
+
+# Webs que cuentan como perfil oficial en sameAs.
+perfiles_validos: [facebook.com, instagram.com, linkedin.com, x.com, twitter.com, youtube.com,
+  tiktok.com, pinterest.com, g.page, google.com/maps, maps.app.goo.gl, business.google.com,
+  wikipedia.org, wikidata.org, tripadvisor, yelp, github.com, vimeo.com, threads.net, bsky.app]
+
+# HTML permitido por Google dentro de las respuestas de FAQPage.
+html_permitido_faq: [h1, h2, h3, h4, h5, h6, br, ol, ul, li, a, p, div, b, strong, i, em]
+
+# Explicación sencilla de cada propiedad: por qué importa. Se usa en los mensajes del informe.
+explicaciones:
+  name: "el nombre; sin él no se sabe de qué o de quién se habla"
+  url: "la dirección web oficial"
+  logo: "el logo; Google lo usa en la ficha de la empresa"
+  sameAs: "los perfiles oficiales (redes, Google Business); confirman que la empresa es la misma en todas partes"
+  telephone: "el teléfono; los buscadores y asistentes lo muestran para llamar directamente"
+  email: "el correo de contacto"
+  address: "la dirección completa; sin ella Google no sabe dónde está el negocio"
+  geo: "las coordenadas; ayudan a situar el negocio en el mapa"
+  openingHoursSpecification: "el horario de apertura; sin él Google no puede mostrar si el local está abierto"
+  priceRange: "el rango de precios (por ejemplo 20-40 €)"
+  image: "una imagen representativa"
+  areaServed: "la zona donde se presta el servicio (municipios o provincia)"
+  legalName: "la razón social"
+  taxID: "el CIF"
+  foundingDate: "el año de fundación"
+  description: "una descripción breve"
+  publisher: "quién publica la web; conecta la web con la empresa"
+  isPartOf: "a qué web pertenece la página; conecta la página con el resto del marcado"
+  breadcrumb: "las migas de pan de la página"
+  inLanguage: "el idioma de la página"
+  itemListElement: "los pasos de las migas de pan"
+  position: "la posición de cada paso de las migas de pan"
+  item: "el enlace de cada paso de las migas de pan"
+  provider: "la empresa que presta el servicio"
+  serviceType: "el tipo de servicio"
+  offers: "el precio u oferta"
+  price: "el precio"
+  priceCurrency: "la moneda del precio (EUR)"
+  availability: "si está disponible o agotado"
+  sku: "la referencia interna del producto"
+  brand: "la marca"
+  ratingValue: "la nota media"
+  ratingCount: "el número de valoraciones"
+  reviewCount: "el número de reseñas"
+  author: "el autor"
+  reviewRating: "la nota de la reseña"
+  headline: "el titular"
+  datePublished: "la fecha de publicación"
+  dateModified: "la fecha de la última actualización"
+  startDate: "la fecha y hora de inicio"
+  endDate: "la fecha y hora de fin"
+  location: "el lugar donde se celebra"
+  eventStatus: "si el evento sigue en pie, se ha aplazado o cancelado"
+  eventAttendanceMode: "si es presencial u online"
+  organizer: "quién organiza"
+  mainEntity: "el contenido principal de la página (las preguntas, la persona…)"
+  acceptedAnswer: "la respuesta a la pregunta"
+  text: "el texto de la respuesta"
+  thumbnailUrl: "la miniatura del vídeo"
+  uploadDate: "la fecha de subida del vídeo"
+  contentUrl: "el enlace al archivo"
+  jobTitle: "el cargo"
+  bestRating: "la nota máxima de la escala (por ejemplo 5)"
+  about: "de qué trata la página (en la portada, la empresa)"
+  primaryImageOfPage: "la imagen principal de la página"
+  openingHours: "el horario de apertura"
+  hasCourseInstance: "las fechas y modalidad de cada edición del curso"
+  sku: "la referencia interna del producto"
+  gtin: "el código de barras (EAN)"
+  mpn: "la referencia del fabricante"
+  itemReviewed: "lo que se valora"
+  eventAttendanceMode: "si es presencial u online"
+  performer: "quién lo imparte o actúa"
+  license: "la licencia de uso de la imagen"
+  creator: "el autor de la imagen"
+  creditText: "el crédito de la imagen"
+  copyrightNotice: "el aviso de copyright"
+  priceValidUntil: "hasta cuándo vale el precio"
+  itemCondition: "el estado del producto (nuevo, usado)"
+  embedUrl: "el enlace para insertar el vídeo"
+  duration: "la duración"
+  mainEntityOfPage: "la página de la que es contenido principal"
+  worksFor: "la empresa donde trabaja"
+
+# Datos del negocio que el script busca en la web y, si no los encuentra, pide en el cuestionario.
+datos_negocio:
+  - campo: name
+    para_que: "Nombre comercial (Organization, LocalBusiness)"
+    obligatorio: true
+  - campo: legalName
+    para_que: "Razón social (Organization)"
+    obligatorio: false
+  - campo: logo
+    para_que: "Logo, URL de una imagen de al menos 112 × 112 px (Organization)"
+    obligatorio: false
+  - campo: address
+    para_que: "Dirección completa con código postal (LocalBusiness)"
+    obligatorio: true
+  - campo: geo
+    para_que: "Coordenadas: latitud, longitud (LocalBusiness)"
+    obligatorio: false
+  - campo: telephone
+    para_que: "Teléfono con prefijo +34 (Organization, LocalBusiness)"
+    obligatorio: false
+  - campo: email
+    para_que: "Correo de contacto (Organization, LocalBusiness)"
+    obligatorio: false
+  - campo: openingHours
+    para_que: "Horario por día, festivos y cierres (LocalBusiness)"
+    obligatorio: false
+  - campo: areaServed
+    para_que: "Zona de servicio: municipios o radio (LocalBusiness, Service)"
+    obligatorio: false
+  - campo: priceRange
+    para_que: "Rango de precios o precio por servicio (LocalBusiness, Service, Offer)"
+    obligatorio: false
+  - campo: sameAs
+    para_que: "Perfiles oficiales: Google Business, Instagram, LinkedIn… (sameAs)"
+    obligatorio: false
+  - campo: taxID
+    para_que: "CIF (Organization)"
+    obligatorio: false
+  - campo: foundingDate
+    para_que: "Año de fundación (Organization)"
+    obligatorio: false

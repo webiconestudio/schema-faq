@@ -1,0 +1,6 @@
+.venv/
+cache/
+informes/
+clientes/
+__pycache__/
+*.pyc
