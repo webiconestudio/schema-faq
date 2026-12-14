@@ -1,4 +1,4 @@
-# Construye dist\evaluar-schema-faq.exe (un solo archivo con ventana, no necesita Python para usarlo).
+﻿# Construye dist\evaluar-schema-faq.exe (un solo archivo con ventana, no necesita Python para usarlo).
 # Uso: powershell -ExecutionPolicy Bypass -File construir-exe.ps1
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
