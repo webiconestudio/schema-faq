@@ -10,15 +10,34 @@ Solo lee las webs: no modifica nada. Nunca inventa datos del negocio: lo que no 
 
 ## Instalación (una vez)
 
-Necesita Python 3.10 o superior.
+Necesita Python 3.10 o superior y Git.
 
 ```powershell
+git clone https://github.com/webiconestudio/schema-faq.git
 cd schema-faq
 py -3 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
 La primera ejecución descarga el vocabulario de schema.org (unos 4 MB) en `cache/`.
+
+Para bajar la última versión: `git pull`. No toca `clientes/` ni `informes/`. Si da «Repository not found»,
+Git tiene guardada otra cuenta de GitHub: bórrala con
+`"protocol=https`nhost=github.com`n" | git credential reject` y repite el `git pull` entrando con una cuenta
+que tenga acceso al repositorio.
+
+## Paso a paso con un cliente
+
+1. **Primer informe**: `.venv\Scripts\python evaluar.py https://www.cliente.com/ --cliente cliente`
+   (una propiedad de Search Console `sc-domain:cliente.com` se pasa como `https://cliente.com/`).
+2. **Cuestionario**: abre `clientes\cuestionario-cliente.json` y rellena `valor_confirmado` con los datos
+   buenos (los encontrados en la web vienen en `valor_encontrado`). Lo que no sepas, déjalo vacío.
+3. **Segundo informe**: vuelve a ejecutar el mismo comando. La propuesta ya lleva los datos del cuestionario.
+   Los números de errores y avisos no bajan todavía: miden el schema que tiene la web **ahora**.
+4. **Publicar**: pega en la web el complemento (si tiene Yoast, Rank Math…) o la propuesta completa (si no
+   tiene plugin), cambia los ajustes del plugin que dice el informe y pásalo por el Rich Results Test.
+5. **Comprobar**: ejecuta con `--comparar informes\cliente-<fecha>` (la carpeta del primer informe) para
+   ver qué se ha arreglado.
 
 ## Uso
 
