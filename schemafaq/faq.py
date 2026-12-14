@@ -148,6 +148,12 @@ def evaluar(p: Pagina, nodos: list, reglas: dict, gsc: list | None = None) -> tu
         claves_v = {_clave(f["pregunta"]): f for f in visibles}
         for m in marcadas:
             k = _clave(m["pregunta"])
+            permitidas = set(reglas.get("html_permitido_faq", []))
+            malas = sorted({t.lower() for t in re.findall(r"</?\s*([a-zA-Z0-9]+)", m["respuesta_html"])} - permitidas)
+            if malas:
+                h("Aviso", "Marcado", f"La respuesta marcada de «{m['pregunta']}» lleva HTML no permitido: {', '.join(malas)}.",
+                  "Google solo admite enlaces, listas, párrafos, negritas y encabezados dentro de las respuestas.",
+                  "Quitar esas etiquetas del texto marcado.")
             if k not in claves_v:
                 cerca = difflib.get_close_matches(k, list(claves_v), 1, 0.6)
                 extra = f" La más parecida en la página es «{claves_v[cerca[0]]['pregunta']}»." if cerca else ""
@@ -161,12 +167,6 @@ def evaluar(p: Pagina, nodos: list, reglas: dict, gsc: list | None = None) -> tu
                 h("Aviso", "Marcado", f"La respuesta marcada de «{m['pregunta']}» está recortada respecto a la visible.",
                   "Los asistentes de IA citan la respuesta del marcado: si está incompleta, citan media respuesta.",
                   "Poner la respuesta completa en el marcado.")
-            permitidas = set(reglas.get("html_permitido_faq", []))
-            malas = sorted({t.lower() for t in re.findall(r"</?\s*([a-zA-Z0-9]+)", m["respuesta_html"])} - permitidas)
-            if malas:
-                h("Aviso", "Marcado", f"La respuesta marcada de «{m['pregunta']}» lleva HTML no permitido: {', '.join(malas)}.",
-                  "Google solo admite enlaces, listas, párrafos, negritas y encabezados dentro de las respuestas.",
-                  "Quitar esas etiquetas del texto marcado.")
         claves_m = {_clave(m["pregunta"]) for m in marcadas}
         sin = [f["pregunta"] for f in visibles if _clave(f["pregunta"]) not in claves_m]
         if sin:
@@ -186,10 +186,12 @@ def evaluar(p: Pagina, nodos: list, reglas: dict, gsc: list | None = None) -> tu
               "Resumir en 40-80 palabras y mover el detalle a otra sección o página.")
         pf = _primera_frase(a)
         pfn = normalizar(pf)
-        if ARRANQUES_DEPENDIENTES.match(pfn + " ") or len(pf.split()) < 6:
+        raices_q = {w[:5] for w in _palabras(q)}
+        comparte = bool(raices_q & {w[:5] for w in _palabras(pf)}) or bool(re.search(r"\d", pf))
+        if ARRANQUES_DEPENDIENTES.match(pfn + " ") or (len(pf.split()) < 6 and not comparte):
             h("Aviso", "Respuesta", f"«{q}»: la primera frase («{pf[:90]}») no se entiende sola.",
               "Los asistentes de IA suelen citar solo la primera frase; tiene que responder por sí misma.",
-              "Empezar repitiendo el sujeto y dando la respuesta: «El cambio de caldera cuesta desde 1.800 €…».")
+              "Empezar con una frase completa que repita el tema y dé la respuesta, por ejemplo: «El cambio de caldera cuesta desde 1.800 €…».")
         qn = normalizar(q)
         for clase, rx in DATOS_CONCRETOS.items():
             if rx.search(qn):
@@ -235,9 +237,34 @@ def _misma_url(a, b):
     return f(a) == f(b)
 
 
-def leer_gsc(ruta: str) -> list[dict]:
-    """Lee el CSV exportado de la pestaña Datos_GSC (columnas url y busqueda; opcional impresiones y clics)."""
-    with open(Path(ruta), encoding="utf-8-sig", newline="") as fh:
+def url_csv_sheet(url: str, pestana: str = "Datos_GSC") -> str:
+    """Convierte el enlace de un Google Sheet en el de su exportación CSV (de la pestaña indicada o del gid del enlace)."""
+    m = re.search(r"docs\.google\.com/spreadsheets/d/([\w-]+)", url)
+    if not m:
+        return url
+    gid = re.search(r"[#&?]gid=(\d+)", url)
+    if gid:
+        return f"https://docs.google.com/spreadsheets/d/{m.group(1)}/export?format=csv&gid={gid.group(1)}"
+    from urllib.parse import quote
+    return f"https://docs.google.com/spreadsheets/d/{m.group(1)}/gviz/tq?tqx=out:csv&sheet={quote(pestana)}"
+
+
+def leer_gsc(ruta: str, pestana: str = "Datos_GSC") -> list[dict]:
+    """Lee las búsquedas de Search Console: un CSV local, un enlace a CSV o el enlace del Google Sheet
+    de seguimiento (pestaña Datos_GSC). Columnas: url y busqueda; opcional impresiones."""
+    import io
+    if re.match(r"^https?://", ruta):
+        import requests
+        from .comun import UA
+        r = requests.get(url_csv_sheet(ruta, pestana), headers={"User-Agent": UA}, timeout=30)
+        tipo = r.headers.get("content-type", "")
+        if r.status_code != 200 or "html" in tipo:
+            raise SystemExit("No se pudo leer el Sheet: tiene que estar compartido como «Cualquier persona con el enlace "
+                             "puede ver», o exporta la pestaña Datos_GSC a CSV y pasa el archivo.")
+        texto = r.content.decode("utf-8-sig")
+    else:
+        texto = Path(ruta).read_text(encoding="utf-8-sig")
+    with io.StringIO(texto, newline="") as fh:
         muestra = fh.read(4096)
         fh.seek(0)
         dialecto = csv.Sniffer().sniff(muestra, delimiters=",;\t")

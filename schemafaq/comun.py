@@ -159,6 +159,48 @@ class ComprobadorEnlaces:
             self.cache[url] = 0
         return self.cache[url]
 
+    def dimensiones(self, url: str):
+        if not self.activo:
+            return None
+        try:
+            r = requests.get(url, headers={"User-Agent": UA, "Range": "bytes=0-131071"}, timeout=10, stream=True)
+            datos = r.raw.read(131072, decode_content=True)
+            r.close()
+            return medir_imagen(datos)
+        except (requests.RequestException, OSError):
+            return None
+
+
+def medir_imagen(datos: bytes):
+    """Ancho y alto de una imagen PNG, GIF, JPEG o WebP leyendo solo la cabecera. None si no se sabe."""
+    import struct
+    if datos[:8] == b"\x89PNG\r\n\x1a\n" and len(datos) >= 24:
+        return struct.unpack(">II", datos[16:24])
+    if datos[:6] in (b"GIF87a", b"GIF89a") and len(datos) >= 10:
+        return struct.unpack("<HH", datos[6:10])
+    if datos[:4] == b"RIFF" and datos[8:12] == b"WEBP" and len(datos) >= 30:
+        tipo = datos[12:16]
+        if tipo == b"VP8X":
+            return (int.from_bytes(datos[24:27], "little") + 1, int.from_bytes(datos[27:30], "little") + 1)
+        if tipo == b"VP8 ":
+            w, h = struct.unpack("<HH", datos[26:30])
+            return (w & 0x3FFF, h & 0x3FFF)
+        if tipo == b"VP8L":
+            b = int.from_bytes(datos[21:25], "little")
+            return ((b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1)
+    if datos[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(datos):
+            if datos[i] != 0xFF:
+                i += 1
+                continue
+            marca = datos[i + 1]
+            if marca in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                h, w = struct.unpack(">HH", datos[i + 5:i + 9])
+                return (w, h)
+            i += 2 + struct.unpack(">H", datos[i + 2:i + 4])[0]
+    return None
+
 
 def guardar_json(ruta: Path, datos):
     ruta.parent.mkdir(parents=True, exist_ok=True)

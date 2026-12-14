@@ -131,7 +131,9 @@ def nombre_cliente(url: str) -> str:
 
 
 def ruta_cuestionario(cliente: str) -> Path:
-    return RAIZ / "clientes" / f"cuestionario-{re.sub(r'[^a-z0-9.-]+', '-', normalizar(cliente))}.json"
+    import os
+    carpeta = Path(os.environ.get("SCHEMAFAQ_CLIENTES") or RAIZ / "clientes")
+    return carpeta / f"cuestionario-{re.sub(r'[^a-z0-9.-]+', '-', normalizar(cliente))}.json"
 
 
 def actualizar(cliente: str, encontrados: dict, reglas: dict, preguntar: bool = False) -> list[dict]:

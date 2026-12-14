@@ -77,8 +77,16 @@ def extraer(p: Pagina) -> dict:
             continue
         bloques.append({"sintaxis": "JSON-LD", "origen": origen, "indice": i + 1, "datos": datos})
 
+    html_md = p.html
+    tiempos = p.soup.find_all("time", attrs={"datetime": True, "property": True})
+    if tiempos:
+        from bs4 import BeautifulSoup
+        copia = BeautifulSoup(p.html, "lxml")
+        for t in copia.find_all("time", attrs={"datetime": True, "property": True}):
+            t.attrs.setdefault("content", t["datetime"])
+        html_md = str(copia)
     try:
-        ext = extruct.extract(p.html, base_url=p.url, syntaxes=["microdata", "rdfa"], uniform=True, errors="ignore")
+        ext = extruct.extract(html_md, base_url=p.url, syntaxes=["microdata", "rdfa"], uniform=True, errors="ignore")
     except Exception:  # extruct falla con HTML muy roto: se sigue solo con JSON-LD
         ext = {"microdata": [], "rdfa": []}
     for item in ext.get("microdata", []):

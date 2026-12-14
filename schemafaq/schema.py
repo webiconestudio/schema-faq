@@ -13,6 +13,11 @@ from .extraccion import tipos_de
 FECHA_RE = re.compile(r"^\d{4}(-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?)?)?$")
 PAGINAS = {"WebPage", "CollectionPage", "ItemPage", "AboutPage", "ContactPage", "ProfilePage", "SearchResultsPage",
            "CheckoutPage", "MedicalWebPage", "RealEstateListing", "QAPage"}
+PLUGINS_SEO = {"Yoast", "Rank Math", "All in One SEO", "SEOPress"}
+
+
+def pendiente(v) -> bool:
+    return isinstance(v, str) and v.startswith("[PENDIENTE")
 ARTICULOS = {"Article", "BlogPosting", "NewsArticle", "TechArticle", "Report", "ScholarlyArticle", "SocialMediaPosting"}
 
 
@@ -138,6 +143,9 @@ def evaluar(p: Pagina, ext: dict, reglas: dict, vocab, enlaces) -> list:
         H.append(Hallazgo(p.url, "schema", nivel, tipo, mensaje, porque, arreglo, bloqueante))
 
     bloques, nodos = ext["bloques"], unificar(ext["nodos"])
+    props_emp = {k for n in nodos if es_empresa(n["tipos"], reglas, vocab) for k, v in n["datos"].items() if not vacio(v)}
+    if "openingHours" in props_emp:
+        props_emp.add("openingHoursSpecification")
     if not bloques and not any(x.modulo == "schema" for x in p.hallazgos):
         h("Error", "Página", "La página no tiene ningún dato estructurado (schema).",
           "Sin schema, buscadores y asistentes de IA tienen que adivinar qué empresa es, qué ofrece y dónde está.",
@@ -215,13 +223,15 @@ def evaluar(p: Pagina, ext: dict, reglas: dict, vocab, enlaces) -> list:
                 if all(vacio(d.get(k)) for k in grupo):
                     h("Error", t, f"{donde}: hace falta al menos una de estas propiedades: {', '.join(grupo)}.",
                       "Google exige una de ellas para este tipo.", f"Añadir {grupo[0]}.")
+            emp = es_empresa(tipos, reglas, vocab)
             for k in r["recomendadas"]:
-                if vacio(d.get(k)) and not (k == "openingHoursSpecification" and d.get("openingHours")):
+                if vacio(d.get(k)) and not (k == "openingHoursSpecification" and d.get("openingHours")) \
+                        and not (emp and k in props_emp):
                     h("Aviso", t, f"{donde}: no tiene {explicar(k, reglas)} («{k}»).",
                       "Es recomendado: sin él el marcado es válido pero más pobre.", f"Añadir «{k}».")
             if n["raiz"] or d.get("@id"):
                 for k in r["sugerencias"]:
-                    if vacio(d.get(k)):
+                    if vacio(d.get(k)) and not (emp and k in props_emp):
                         h("Sugerencia", t, f"{donde}: se puede añadir {explicar(k, reglas)} («{k}»).",
                           "Da más contexto a buscadores y asistentes de IA.", f"Añadir «{k}» si el dato existe.")
             break  # las reglas del primer tipo con reglas bastan
@@ -253,6 +263,12 @@ def evaluar(p: Pagina, ext: dict, reglas: dict, vocab, enlaces) -> list:
                         nivel = "Error" if est in (0, 404, 410) else "Aviso"
                         h(nivel, tipos[0], f"{donde}: «{k}» apunta a {u}, que responde {est or 'sin respuesta'}.",
                           "Un enlace o imagen rota en el marcado se descarta.", "Corregir la dirección o la imagen.")
+                    elif est == 200 and k == "logo":
+                        dim = enlaces.dimensiones(u)
+                        if dim and min(dim) < 112:
+                            h("Aviso", tipos[0], f"{donde}: el logo mide {dim[0]} × {dim[1]} px; Google pide al menos 112 × 112 px.",
+                              "Si el logo es más pequeño, Google no lo usa en la ficha de la empresa.",
+                              "Subir una versión del logo de al menos 112 × 112 px (mejor cuadrada).")
             if k == "telephone":
                 for x in lista(v):
                     if isinstance(x, str) and not x.strip().startswith("+"):
@@ -452,7 +468,9 @@ def _rellenar(obj, reglas, vocab, pendientes, hay_euro):
         r = reglas_para(tipos[0], reglas, vocab)
         if r:
             for k in r["obligatorias"]:
-                if vacio(obj.get(k)):
+                if pendiente(obj.get(k)):
+                    pendientes.append((tipos[0], k))
+                elif vacio(obj.get(k)):
                     if k == "priceCurrency" and hay_euro:
                         obj[k] = "EUR"
                         continue
@@ -622,7 +640,69 @@ def proponer(p: Pagina, ext: dict, reglas: dict, vocab, datos: dict, faqs: list)
     grafo = [_sanear(n, p, reglas, vocab, cambios) for n in grafo]
     pendientes = []
     _rellenar(grafo, reglas, vocab, pendientes, hay_euro)
-    return {"@context": "https://schema.org", "@graph": grafo}, pendientes, cambios
+    completa = {"@context": "https://schema.org", "@graph": grafo}
+
+    # Si la web ya tiene un plugin SEO, pegar el grafo completo duplicaría su marcado:
+    # se da aparte solo lo que el plugin no genera y la lista de ajustes que hacer en el plugin.
+    plugin = next((b["origen"] for b in ext["bloques"] if b["origen"] in PLUGINS_SEO), None)
+    complemento, ajustes = None, []
+    if plugin:
+        ids_plugin = {n["datos"].get("@id") for n in nodos if n["bloque"]["origen"] == plugin and n["datos"].get("@id")}
+        ids_plugin |= {org_id, web_id, pag_id}
+        nodos_c = [n for n in grafo if n.get("@id") not in ids_plugin and not es_empresa(tipos_de(n), reglas, vocab)]
+        if nodos_c:
+            complemento = {"@context": "https://schema.org", "@graph": nodos_c}
+        org_plugin = next((e for e in empresas if e["bloque"]["origen"] == plugin), None)
+        donde_plugin = {"Yoast": "Yoast SEO → Ajustes → Representación del sitio (y Yoast Local SEO para negocios con local)",
+                        "Rank Math": "Rank Math → Títulos y meta → Local SEO",
+                        "All in One SEO": "All in One SEO → Apariencia en buscadores → Grafo de conocimiento",
+                        "SEOPress": "SEOPress → Títulos y metas → Grafo de conocimiento"}[plugin]
+        if org_plugin:
+            faltan = [k for k, v in grafo[0].items() if not k.startswith("@") and not pendiente(v)
+                      and vacio(org_plugin["datos"].get(k)) and k not in ("aggregateRating", "review")]
+            if faltan:
+                ajustes.append(f"Completar en {donde_plugin}: " + "; ".join(f"{explicar(k, reglas)} ({k})" for k in faltan) + ".")
+            if tipo not in org_plugin["tipos"]:
+                ajustes.append(f"{plugin} marca la empresa como {org_plugin['tipos'][0]}; lo adecuado es {tipo}. Cambiarlo en {donde_plugin}.")
+        else:
+            ajustes.append(f"{plugin} no publica los datos de la empresa: rellenarlos en {donde_plugin}.")
+        for e in empresas:
+            if e["bloque"]["origen"] != plugin:
+                ajustes.append(f"Quitar el bloque {e['tipos'][0]} que viene de «{e['bloque']['origen']}»: duplica la empresa del plugin. "
+                               "Sus datos válidos ya están en la propuesta para pasarlos al plugin.")
+        for n in raices:
+            if n["bloque"]["origen"] != plugin and set(n["tipos"]) & (PAGINAS | {"WebSite", "FAQPage"}):
+                ajustes.append(f"Quitar el bloque {n['tipos'][0]} que viene de «{n['bloque']['origen']}»"
+                               + (": el complemento trae el FAQPage nuevo." if "FAQPage" in n["tipos"] else ": el plugin ya lo genera."))
+        if complemento:
+            ajustes.append("Pegar el complemento (propuesta-…-complemento.json) en la página, por ejemplo con un widget HTML de "
+                           "Elementor o un plugin de código en la cabecera. Enlaza con los @id del plugin.")
+    return {"completa": completa, "complemento": complemento, "ajustes": list(dict.fromkeys(ajustes)),
+            "plugin": plugin, "pendientes": pendientes, "cambios": cambios}
+
+
+def comprobar_propuesta(p: Pagina, propuesta: dict, reglas: dict, vocab) -> list[str]:
+    """Pasa la propuesta por las mismas comprobaciones, como si ya estuviera publicada en la página.
+    Devuelve los errores que no son datos pendientes."""
+    import json
+    from .comun import ComprobadorEnlaces, preparar
+    from .extraccion import extraer
+    from bs4 import BeautifulSoup
+    s = BeautifulSoup(p.html, "lxml")
+    for t in s.find_all("script", attrs={"type": re.compile(r"ld\+json", re.I)}):
+        t.decompose()
+    for t in s.find_all(True):
+        for a in ("itemscope", "itemtype", "itemprop", "typeof", "property", "vocab"):
+            if a in t.attrs and not (t.name == "meta" and a == "property"):
+                del t.attrs[a]
+    nuevo = s.new_tag("script", type="application/ld+json")
+    nuevo.string = json.dumps(propuesta, ensure_ascii=False)
+    (s.head or s).append(nuevo)
+    q = preparar(Pagina(url=p.url, html=str(s)))
+    ext = extraer(q)
+    hs = q.hallazgos + evaluar(q, ext, reglas, vocab, ComprobadorEnlaces(activo=False))
+    return [h.mensaje for h in hs if h.nivel == "Error" and "[PENDIENTE" not in h.mensaje
+            and h.tipo != "Página"]
 
 
 def _precio(v: str):
@@ -670,6 +750,11 @@ def _sanear(obj, p, reglas, vocab, cambios, prop=None):
                 if "€" in v and vacio(obj.get("priceCurrency")):
                     out["priceCurrency"] = "EUR"
                 v = nuevo
+        if k == "price" and isinstance(v, str) and re.match(r"^\d+(\.\d+)?$", v.strip()):
+            val = round(float(v), 2)
+            if val != 0 and val not in numeros_visibles(p.texto):
+                cambios.append(f"El precio {v} no se ve en la página: queda como [PENDIENTE].")
+                v = "[PENDIENTE: el precio que se muestra en la página]"
         if k == "telephone":
             v = [_tel(x) for x in v] if isinstance(v, list) else _tel(v)
         if k == "sameAs":

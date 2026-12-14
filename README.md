@@ -39,7 +39,9 @@ La primera ejecución descarga el vocabulario de schema.org (unos 4 MB) en `cach
 | `--cliente NOMBRE` | Nombre del cliente para el cuestionario y la carpeta del informe (por defecto, el dominio) |
 | `--solo-schema` / `--solo-faq` | Ejecutar solo un módulo |
 | `--preguntar` | Pide por consola los datos del negocio (Intro acepta lo encontrado) |
-| `--gsc datos.csv` | Cruza las FAQ con las búsquedas de Search Console |
+| `--gsc datos.csv` | Cruza las FAQ con las búsquedas de Search Console (CSV o enlace del Google Sheet) |
+| `--pestana NOMBRE` | Pestaña del Sheet con las búsquedas (por defecto `Datos_GSC`) |
+| `--comparar CARPETA` | Compara con un informe anterior: qué se ha arreglado, qué sigue y qué es nuevo |
 | `--renderizar` | Abre la página con un navegador sin interfaz, para el schema que se inyecta con JavaScript (necesita `pip install playwright` y `playwright install chromium`) |
 | `--sin-enlaces` | No comprueba que URLs e imágenes del marcado respondan 200 (más rápido) |
 | `--max N` | Máximo de páginas en sitemaps y listas (50 por defecto) |
@@ -50,9 +52,15 @@ La primera ejecución descarga el vocabulario de schema.org (unos 4 MB) en `cach
 
 En `informes/<cliente>-<fecha>/`:
 
-- `informe.html`: resumen por página y detalle de cada hallazgo (qué pasa, por qué importa, cómo arreglarlo),
-  marcado encontrado, correcciones hechas y el JSON-LD propuesto.
-- `propuesta-<pagina>.json`: el JSON-LD corregido y unificado en un solo grafo, listo para pegar.
+- `informe.html`: resumen por página; «Lo primero que arreglar» (las 5 cosas más importantes de cada página);
+  hallazgos comunes a varias páginas agrupados en un solo sitio; detalle de cada hallazgo (qué pasa, por qué
+  importa, cómo arreglarlo) con las sugerencias plegadas; marcado encontrado, correcciones hechas y propuesta.
+- `propuesta-<pagina>.json`: el JSON-LD completo, corregido y unificado en un solo grafo. Para webs **sin** plugin SEO.
+- `propuesta-<pagina>-complemento.json`: solo si la web usa Yoast, Rank Math, All in One SEO o SEOPress. Lleva
+  únicamente lo que el plugin no genera (Service, FAQPage, Event…), enlazado con los `@id` del plugin. El informe
+  dice además qué completar en los ajustes del plugin y qué bloques duplicados quitar. **No pegues el completo
+  en una web con plugin**: duplicaría la empresa y la página.
+- `comparacion.csv`: solo con `--comparar`; una fila por hallazgo con estado arreglado, nuevo o sigue.
 - `resumen.csv`: una fila por hallazgo (url, módulo, nivel, tipo, mensaje…), para el Sheet de seguimiento.
 - `cuestionario-<cliente>.json`: copia del cuestionario de datos del negocio.
 
@@ -64,10 +72,21 @@ Rellena `valor_confirmado` y vuelve a ejecutar: la propuesta usará esos valores
 no está ni en la web ni en el cuestionario, la propuesta lo deja como `[PENDIENTE: …]` y el informe
 lo marca como **Error bloqueante**.
 
+### Antes y después
+
+```powershell
+.venv\Scripts\python evaluar.py https://www.ejemplo.com/ --cliente ejemplo
+# ... se cambia el schema de la web ...
+.venv\Scripts\python evaluar.py https://www.ejemplo.com/ --cliente ejemplo --comparar informes\ejemplo-20261214-0930
+```
+
+Solo se comparan las páginas revisadas en las dos ejecuciones.
+
 ### Búsquedas de Search Console
 
-Exporta la pestaña `Datos_GSC` del Sheet de seguimiento como CSV (columnas `url` y `busqueda`;
-`impresiones` es opcional y sirve para ordenar). El script señala las búsquedas con forma de pregunta
+`--gsc` acepta el enlace del Google Sheet de seguimiento (lee la pestaña `Datos_GSC`, o la del `gid` del enlace).
+El Sheet tiene que estar compartido como «Cualquier persona con el enlace puede ver»; si no, exporta la pestaña
+a CSV y pasa el archivo. Columnas: `url` y `busqueda`; `impresiones` es opcional y sirve para ordenar. El script señala las búsquedas con forma de pregunta
 (cómo, cuánto, qué, dónde…) de esa URL que las FAQ de la página no responden.
 Hay un ejemplo en `ejemplos/gsc-ejemplo.csv`.
 
@@ -90,7 +109,7 @@ propiedades obligatorias y recomendadas según `reglas.yaml`; duplicados y datos
 bloques (Yoast y otro plugin, por ejemplo); grafo conectado con `@id`; que teléfono, precios, valoraciones,
 horario y código postal se vean en la página; URLs absolutas que responden 200, fechas ISO 8601,
 teléfono con +34, precios numéricos con moneda, `sameAs` a perfiles reales; tipo más específico según el
-contenido; tipos retirados por Google; reseñas propias que no dan estrellas.
+contenido; tipos retirados por Google; reseñas propias que no dan estrellas; logo de al menos 112 × 112 px.
 
 **FAQ**: detecta acordeones de Elementor, bloques de Yoast y Rank Math, `<details>`, encabezados y negritas
 con interrogación. Comprueba que el marcado FAQPage coincida palabra por palabra con lo visible, respuestas
@@ -98,12 +117,19 @@ recortadas o con HTML no permitido, preguntas repetidas en la página o entre p�
 palabras), que la primera frase responda sola, que las preguntas de precio, plazo o zona den un dato
 concreto, y el cruce con Search Console.
 
+La propuesta se pasa otra vez por todas las comprobaciones como si ya estuviera publicada en la página
+(«Propuesta comprobada» en el informe). Aun así, pégala en el
+[Rich Results Test](https://search.google.com/test/rich-results) antes de publicarla: es el que manda.
+
+## Tests
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+```
+
+Usan las páginas ficticias de `ejemplos/` y no tocan ninguna web real.
+
 ## Pendiente
 
 - Propuestas de preguntas y reescrituras con IA (opcional en el briefing; no está hecho).
-- Comprobar el tamaño mínimo del logo (112 × 112 px).
-- Con varias webs en la misma ejecución, el informe muestra el cuestionario de la última
-  (cada una se guarda aparte en `clientes/`).
-
-La propuesta no se valida sola contra Google: pegarla en el
-[Rich Results Test](https://search.google.com/test/rich-results) antes de publicarla.
