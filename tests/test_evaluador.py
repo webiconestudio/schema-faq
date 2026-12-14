@@ -196,3 +196,14 @@ def test_direccion_del_pie_en_la_propuesta(tmp_path):
     prop = json.loads(next(s.glob("propuesta-*.json")).read_text(encoding="utf-8"))
     dir_ = prop["@graph"][0]["address"]
     assert dir_ == {"@type": "PostalAddress", "streetAddress": "Calle del Horno 3", "postalCode": "28001", "addressLocality": "Madrid"}
+
+
+def test_correo_e_instagram_escritos_en_el_pie(tmp_path):
+    html = (EJ / "inicio-microdatos.html").read_text(encoding="utf-8").replace(
+        "</body>", "<footer>CONTACTO TEL: 600 000 000 MAIL: info@ejemplo.example Instagram: ejemplo.yoga</footer></body>")
+    pagina = tmp_path / "pie-texto.html"
+    pagina.write_text(html, encoding="utf-8")
+    ejecutar(tmp_path, pagina)
+    datos = {f["campo"]: f["valor_encontrado"] for f in json.loads(next((tmp_path / "clientes").glob("*.json")).read_text(encoding="utf-8"))["datos"]}
+    assert datos["email"] == "info@ejemplo.example"
+    assert datos["sameAs"] == ["https://www.instagram.com/ejemplo.yoga"]

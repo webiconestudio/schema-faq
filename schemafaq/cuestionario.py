@@ -141,6 +141,18 @@ def buscar_datos(p: Pagina, nodos: list, reglas: dict, vocab=None) -> dict:
             break
     pie = s.find("footer") or s.find(attrs={"data-elementor-type": "footer"})
     texto_pie = re.sub(r"\s+", " ", pie.get_text(" ")) if pie else ""
+    # Correo y redes escritos como texto, sin enlace («MAIL: info@…», «Instagram: usuario»)
+    m = re.search(r"[\w.+-]+@[\w-]+\.[\w.]+[a-z]", texto_pie or p.texto)
+    if m:
+        poner("email", m.group(0), "texto del pie")
+    redes_txt = []
+    for red, base in (("instagram", "https://www.instagram.com/"), ("tiktok", "https://www.tiktok.com/@"),
+                      ("facebook", "https://www.facebook.com/")):
+        m = re.search(rf"\b{red}\s*:?\s*@?([A-Za-z0-9._]{{3,30}})\b", texto_pie, re.I)
+        if m and m.group(1).lower() not in ("http", "https", "www"):
+            redes_txt.append(f"{base}{m.group(1).rstrip('.')}")
+    if redes_txt:
+        poner("sameAs", redes_txt, "nombre de usuario escrito en el pie (comprobar que existe)")
     m = CIF_RE.search(texto_pie) or CIF_RE.search(p.texto)
     if m:
         poner("taxID", m.group(1).replace("-", ""), "texto de la página")

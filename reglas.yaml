@@ -204,7 +204,7 @@ especificos:
     palabras: [peluquería, barbería]
     proponer: HairSalon
   - de: [LocalBusiness, Organization]
-    palabras: [gimnasio]
+    palabras: [gimnasio, clases de yoga, estudio de yoga, espacio de yoga, pilates, clases de barre]
     proponer: ExerciseGym
   - de: [LocalBusiness, Organization]
     palabras: [estudio de tatuajes, tatuaje]
