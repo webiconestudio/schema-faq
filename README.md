@@ -32,8 +32,11 @@ que tenga acceso al repositorio.
 (por ejemplo `Escritorio\schema-faq-exe\`): la primera vez crea a su lado `reglas.yaml`, `cache\`,
 y después `clientes\` e `informes\`.
 
-- **Doble clic**: pregunta la URL (vale `sc-domain:dominio.com`), el cliente, el CSV/Sheet de Search Console
-  y un informe anterior para comparar. Al terminar abre el informe en el navegador. Intro vacío para salir.
+- **Doble clic**: abre una ventana (estilo Iconestudio Herramientas) con la web (vale `sc-domain:dominio.com`),
+  el cliente, el CSV/Sheet de Search Console, un informe anterior para comparar, qué revisar y el máximo de
+  páginas. «Evaluar» enseña el progreso y abre el informe al terminar.
+- **Datos del negocio**: botón de la ventana para rellenar el cuestionario del cliente sin tocar el JSON
+  («Usar el de la web» copia lo encontrado). «Guardar y volver a evaluar» lo deja hecho en un paso.
 - **Desde la terminal**, con las mismas opciones que `evaluar.py`:
   `.\evaluar-schema-faq.exe https://www.cliente.com/ --cliente cliente`
 

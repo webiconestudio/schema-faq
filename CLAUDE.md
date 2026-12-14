@@ -16,6 +16,8 @@ Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de
 - `schemafaq/faq.py`: detección de FAQ visibles, marcado, forma de respuestas, cruce con CSV de Search Console.
 - `schemafaq/cuestionario.py`: datos del negocio encontrados y `clientes/cuestionario-<cliente>.json`.
 - `schemafaq/informe.py`: `informe.html` (prioridades, comunes entre páginas, sugerencias plegadas) y `resumen.csv`.
+- `schemafaq/ventana.py`: ventana tkinter con el estilo de Iconestudio Herramientas (fondo #16161b, paneles #212128, acento #e0014d); llama a `evaluar.main()` en un hilo y trae `EditorDatos` para el cuestionario. Se abre sin argumentos.
+- `recursos/`: `crear_icono.py` genera `icono.ico` (sin Pillow) para el .exe y la ventana.
 - `schemafaq/comparar.py`: `--comparar` con un `resumen.csv` anterior → `comparacion.csv`.
 - `tests/test_evaluador.py`: pytest sobre `ejemplos/`; `SCHEMAFAQ_CLIENTES` desvía los cuestionarios a una carpeta temporal.
 - Salidas en `informes/` y cuestionarios en `clientes/` (ambos fuera de git, son datos de clientes).
@@ -24,10 +26,11 @@ Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de
 - Instalar: `py -3 -m venv .venv` y `.venv\Scripts\python -m pip install -r requirements.txt`
 - Ejecutar: `.venv\Scripts\python evaluar.py <url|lista.txt|sitemap.xml|archivo.html> [--cliente X] [--gsc datos.csv]`
 - Tests: `.venv\Scripts\python -m pytest` (instalar antes `requirements-dev.txt`)
-- Construir .exe: `powershell -ExecutionPolicy Bypass -File construir-exe.ps1` → `dist\evaluar-schema-faq.exe` (PyInstaller onefile; sin argumentos entra en modo guiado)
+- Construir .exe: `powershell -ExecutionPolicy Bypass -File construir-exe.ps1` → `dist\evaluar-schema-faq.exe` (PyInstaller onefile con ventana; sin argumentos abre la ventana, con argumentos escribe en la terminal que lo lanza)
 - Prueba sin red: `.venv\Scripts\python evaluar.py ejemplos\lista.txt --sin-enlaces --gsc ejemplos\gsc-ejemplo.csv`
 
 ## Decisiones
+- 2026-12-14: interfaz con tkinter (viene con Python y PyInstaller la empaqueta sin más) copiando el estilo de la app Iconestudio Herramientas; el .exe es de ventana y con argumentos se engancha a la consola de quien lo lanza (`AttachConsole`).
 - 2026-12-14: versión .exe con PyInstaller para usarlo sin Python; con el .exe `RAIZ` es la carpeta del .exe y la primera vez se copian `reglas.yaml` y el vocabulario para que sigan siendo editables. El .exe no va a git (21 MB).
 - 2026-12-14: si la web tiene plugin SEO, además del grafo completo se genera un complemento solo con lo que el plugin no da y una lista de ajustes del plugin, porque pegar el completo duplica empresa y página.
 - 2026-12-14: la propuesta se autocomprueba metiéndola en el HTML original (sin el marcado viejo) y pasando `schema.evaluar`; un precio que no se ve queda [PENDIENTE].
