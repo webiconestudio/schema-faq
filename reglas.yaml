@@ -364,3 +364,11 @@ datos_negocio:
   - campo: foundingDate
     para_que: "Año de fundación (Organization)"
     obligatorio: false
+
+# Propuestas de FAQ con IA (--ia). Cada persona usa su propia clave de API de Anthropic.
+# Precios en dólares por millón de tokens, solo para calcular el coste aproximado en el informe.
+ia:
+  modelo: claude-opus-5-5
+  esfuerzo: medium
+  precio_entrada: 4
+  precio_salida: 20

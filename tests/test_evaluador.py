@@ -207,3 +207,47 @@ def test_correo_e_instagram_escritos_en_el_pie(tmp_path):
     datos = {f["campo"]: f["valor_encontrado"] for f in json.loads(next((tmp_path / "clientes").glob("*.json")).read_text(encoding="utf-8"))["datos"]}
     assert datos["email"] == "info@ejemplo.example"
     assert datos["sameAs"] == ["https://www.instagram.com/ejemplo.yoga"]
+
+
+# ------------------------------------------------------------ IA (sin llamar a la API)
+
+class _Falso:
+    """Imita client.beta.messages.parse y guarda lo que se le pide."""
+
+    def __init__(self, salida):
+        self.salida, self.pedido = salida, None
+        self.beta = self
+        self.messages = self
+
+    def parse(self, **kw):
+        from types import SimpleNamespace
+        from schemafaq.ia import PropuestaIA
+        self.pedido = kw
+        return SimpleNamespace(stop_reason="end_turn", model=kw["model"], parsed_output=PropuestaIA(**self.salida),
+                               usage=SimpleNamespace(input_tokens=1000, output_tokens=500,
+                                                     cache_read_input_tokens=0, cache_creation_input_tokens=0))
+
+
+def test_ia_propone_sin_inventar_cifras(tmp_path, monkeypatch):
+    from schemafaq import ia
+    falso = _Falso({"preguntas_nuevas": [{"busqueda": "cuanto cuesta cambiar caldera", "pregunta": "¿Cuánto cuesta?",
+                                          "respuesta": "El cambio de caldera cuesta 999 € con instalación.", "pendientes": []}],
+                    "reescrituras": []})
+    monkeypatch.setattr(ia, "cliente", lambda: falso)
+    salida = ejecutar(tmp_path, EJ / "calderas.html", "--ia", "--gsc", EJ / "gsc-ejemplo.csv")
+    archivos = list(salida.glob("ia-*.json"))
+    assert archivos and falso.pedido["model"] == "claude-opus-5-5"
+    r = json.loads(archivos[0].read_text(encoding="utf-8"))
+    assert "[PENDIENTE: confirmar 999]" in r["preguntas_nuevas"][0]["respuesta"]  # 999 no está en la página
+    assert "Propuestas con IA" in (salida / "informe.html").read_text(encoding="utf-8")
+
+
+def test_ia_sin_clave_no_rompe(tmp_path, monkeypatch):
+    from schemafaq import ia
+
+    def sin_clave():
+        raise TypeError("Could not resolve authentication method. Expected api_key to be set")
+    monkeypatch.setattr(ia, "cliente", sin_clave)
+    salida = ejecutar(tmp_path, EJ / "calderas.html", "--ia", "--gsc", EJ / "gsc-ejemplo.csv")
+    html = (salida / "informe.html").read_text(encoding="utf-8")
+    assert "falta la clave de API" in html and not list(salida.glob("ia-*.json"))

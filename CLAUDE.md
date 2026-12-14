@@ -2,6 +2,7 @@
 Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de una web, genera un informe HTML/CSV y propone el JSON-LD corregido.
 
 ## Stack
+- anthropic + keyring (solo para `--ia`; la clave la pone cada usuario)
 - Python 3.10+ (probado con 3.15) en `.venv`
 - extruct (microdatos y RDFa), BeautifulSoup + lxml, requests, PyYAML
 - Playwright opcional (`--renderizar`)
@@ -18,6 +19,7 @@ Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de
 - `schemafaq/informe.py`: `informe.html` (prioridades, comunes entre páginas, sugerencias plegadas) y `resumen.csv`.
 - `schemafaq/ventana.py`: ventana tkinter con el estilo de Iconestudio Herramientas (fondo #16161b, paneles #212128, acento #e0014d); llama a `evaluar.main()` en un hilo y trae `EditorDatos` para el cuestionario. Se abre sin argumentos.
 - `recursos/`: `crear_icono.py` genera `icono.ico` (sin Pillow) para el .exe y la ventana.
+- `schemafaq/ia.py`: `--ia`. Claude (modelo en `reglas.yaml` → `ia`) con `beta.messages.parse` + Pydantic, fallbacks por defecto; `_sin_inventar` cambia por [PENDIENTE] las cifras que no están en la página o el cuestionario. Clave: `ANTHROPIC_API_KEY` → keyring (servicio `iconestudio-schema-faq`) → `ant auth login`.
 - `schemafaq/comparar.py`: `--comparar` con un `resumen.csv` anterior → `comparacion.csv`.
 - `tests/test_evaluador.py`: pytest sobre `ejemplos/`; `SCHEMAFAQ_CLIENTES` desvía los cuestionarios a una carpeta temporal.
 - Salidas en `informes/` y cuestionarios en `clientes/` (ambos fuera de git, son datos de clientes).
@@ -30,6 +32,7 @@ Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de
 - Prueba sin red: `.venv\Scripts\python evaluar.py ejemplos\lista.txt --sin-enlaces --gsc ejemplos\gsc-ejemplo.csv`
 
 ## Decisiones
+- 2026-12-14: IA opcional con la clave de cada usuario guardada en el Administrador de credenciales de Windows (nunca en el .exe ni en archivos); solo se llama en páginas con FAQ mal formadas o búsquedas sin responder, y sus propuestas van al informe como borrador, no al JSON-LD.
 - 2026-12-14: interfaz con tkinter (viene con Python y PyInstaller la empaqueta sin más) copiando el estilo de la app Iconestudio Herramientas; el .exe es de ventana y con argumentos se engancha a la consola de quien lo lanza (`AttachConsole`).
 - 2026-12-14: versión .exe con PyInstaller para usarlo sin Python; con el .exe `RAIZ` es la carpeta del .exe y la primera vez se copian `reglas.yaml` y el vocabulario para que sigan siendo editables. El .exe no va a git (21 MB).
 - 2026-12-14: si la web tiene plugin SEO, además del grafo completo se genera un complemento solo con lo que el plugin no da y una lista de ajustes del plugin, porque pegar el completo duplica empresa y página.

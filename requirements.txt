@@ -3,5 +3,8 @@ requests>=2.32
 beautifulsoup4>=4.12
 lxml>=5
 PyYAML>=6
+# Para --ia (propuestas de FAQ con IA) y guardar la clave de API en Windows:
+anthropic>=2.20
+keyring>=25
 # Opcional, solo para --renderizar:
 # playwright>=1.45

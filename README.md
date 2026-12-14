@@ -82,6 +82,7 @@ Para construirlo de nuevo tras cambiar el código: `powershell -ExecutionPolicy 
 | `--pestana NOMBRE` | Pestaña del Sheet con las búsquedas (por defecto `Datos_GSC`) |
 | `--comparar CARPETA` | Compara con un informe anterior: qué se ha arreglado, qué sigue y qué es nuevo |
 | `--renderizar` | Abre la página con un navegador sin interfaz, para el schema que se inyecta con JavaScript (necesita `pip install playwright` y `playwright install chromium`) |
+| `--ia` | Propone FAQ nuevas (desde Search Console) y reescribe las respuestas mal formadas con IA. Necesita clave de API de Anthropic (ver «Propuestas con IA») |
 | `--sin-enlaces` | No comprueba que URLs e imágenes del marcado respondan 200 (más rápido) |
 | `--max N` | Máximo de páginas en sitemaps y listas (50 por defecto) |
 | `--salida CARPETA` | Dónde dejar el informe (por defecto `informes/<cliente>-<fecha>/`) |
@@ -129,6 +130,25 @@ a CSV y pasa el archivo. Columnas: `url` y `busqueda`; `impresiones` es opcional
 (cómo, cuánto, qué, dónde…) de esa URL que las FAQ de la página no responden.
 Hay un ejemplo en `ejemplos/gsc-ejemplo.csv`.
 
+## Propuestas con IA (opcional)
+
+Con `--ia` (o la casilla «Proponer FAQ con IA» de la ventana), en las páginas que lo necesitan la IA redacta:
+
+- una pregunta frecuente nueva por cada búsqueda de Search Console que la página no responde (hace falta `--gsc`);
+- una respuesta nueva para cada FAQ con problemas (longitud, primera frase, falta de precio, plazo o zona).
+
+Solo ve el texto de la página y los datos del cuestionario. Cada cifra de su respuesta que no aparezca ahí se cambia
+por `[PENDIENTE: confirmar …]`. Sale en el informe como borrador para revisar y en `ia-<pagina>.json`; no se mete
+sola en el JSON-LD. El modelo, el esfuerzo y los precios para calcular el coste están en `reglas.yaml` (`ia:`).
+Con Claude Opus 5.5 cuesta unos 0,10-0,20 $ por página que lo necesite; el informe dice el coste aproximado.
+
+**Clave de API**: cada persona usa la suya (se crea en console.anthropic.com → API keys) y paga su uso.
+En la ventana, botón «Clave de API»: la comprueba y la guarda en el Administrador de credenciales de Windows,
+no en ningún archivo. También vale la variable `ANTHROPIC_API_KEY` o una sesión de `ant auth login`.
+La clave nunca va en el código, en el .exe ni en git. Sin clave, todo lo demás funciona igual.
+
+Al usar `--ia`, el texto de la página y las búsquedas de Search Console se envían a la API de Anthropic.
+
 ## Reglas
 
 `reglas.yaml` contiene la lista de tipos y sus propiedades obligatorias, recomendadas y sugeridas,
@@ -169,6 +189,3 @@ La propuesta se pasa otra vez por todas las comprobaciones como si ya estuviera 
 
 Usan las páginas ficticias de `ejemplos/` y no tocan ninguna web real.
 
-## Pendiente
-
-- Propuestas de preguntas y reescrituras con IA (opcional en el briefing; no está hecho).

@@ -85,6 +85,29 @@ def escribir(salida: Path, paginas: list[dict], cliente: str, cuestionarios: dic
                 + (f'<p class="por">Por qué importa: {e(h.porque)}</p>' if h.porque else "")
                 + (f"<p>Cómo arreglarlo: {e(h.arreglo)}</p>" if h.arreglo else "") + "</div>")
 
+    def bloque_ia(pg):
+        if pg.get("ia_error"):
+            return f'<div class="caja"><b>Propuestas con IA:</b> no se han podido hacer: {e(pg["ia_error"])}</div>'
+        r = pg["ia"]
+
+        def pend(x):
+            return (f'<p class="tipo">Falta confirmar: {e("; ".join(x["pendientes"]))}</p>' if x["pendientes"] else "")
+        nuevas = "".join(f'<div class="h Sugerencia"><span class="tipo">Búsqueda: {e(x["busqueda"])}</span>'
+                         f'<p><b>{e(x["pregunta"])}</b></p><p>{e(x["respuesta"])}</p>{pend(x)}</div>'
+                         for x in r["preguntas_nuevas"])
+        reesc = "".join(f'<div class="h Aviso"><p><b>{e(x["pregunta"])}</b></p>'
+                        f'<p class="por">Antes: {e(x["respuesta_original"])}</p><p>Ahora: {e(x["respuesta_nueva"])}</p>'
+                        f'<p class="tipo">{e(x["que_cambia"])}</p>{pend(x)}</div>' for x in r["reescrituras"])
+        u = r["uso"]
+        return (f'<details open><summary>Propuestas con IA: {len(r["preguntas_nuevas"])} preguntas nuevas y '
+                f'{len(r["reescrituras"])} respuestas reescritas (borrador, revisar antes de publicar)</summary><div>'
+                '<p class="meta">Redactadas con IA solo con el texto de la página y los datos del negocio. Las cifras que '
+                'no aparecen en la página van como [PENDIENTE]. Archivo: ' + e(pg["archivo_ia"]) + '.</p>'
+                + (f"<h3>Preguntas nuevas (desde Search Console)</h3>{nuevas}" if nuevas else "")
+                + (f"<h3>Respuestas reescritas</h3>{reesc}" if reesc else "")
+                + f'<p class="tipo">{e(u["modelo"])} · {u["entrada"]} tokens de entrada, {u["salida"]} de salida · '
+                  f'unos {u["coste"]:.3f} $</p></div></details>')
+
     filas, cuerpo = [], []
     for i, pg in enumerate(paginas, 1):
         c = _cuenta(pg["hallazgos"])
@@ -144,6 +167,8 @@ def escribir(salida: Path, paginas: list[dict], cliente: str, cuestionarios: dic
                     rot = "JSON-LD completo (para webs sin plugin SEO)" if pg.get("plugin") else "JSON-LD propuesto"
                     partes.append(f'<details><summary>{rot} (archivo {e(pg["archivo_propuesta"])})</summary>'
                                   f'<pre>{e(json.dumps(pg["propuesta"], ensure_ascii=False, indent=2))}</pre></details>')
+            if mod == "faq" and (pg.get("ia") or pg.get("ia_error")):
+                partes.append(bloque_ia(pg))
             if mod == "faq" and pg.get("faqs"):
                 partes.append("<details><summary>Preguntas detectadas en la página</summary><ul class=faq>"
                               + "".join(f"<li><b>{e(f['pregunta'])}</b> <span class=tipo>({e(f['origen'])}, "

@@ -139,6 +139,10 @@ class Ventana:
         tk.Checkbutton(opciones2, text="Comprobar enlaces e imágenes", variable=self.v_enlaces, font=self.f["texto"],
                        bg=PANEL, fg=TEXTO, selectcolor=CAMPO, activebackground=PANEL, activeforeground=TEXTO,
                        highlightthickness=0, bd=0).pack(side="left", padx=(0, 24))
+        self.v_ia = tk.BooleanVar(value=False)
+        tk.Checkbutton(opciones2, text="Proponer FAQ con IA", variable=self.v_ia, font=self.f["texto"],
+                       bg=PANEL, fg=TEXTO, selectcolor=CAMPO, activebackground=PANEL, activeforeground=TEXTO,
+                       highlightthickness=0, bd=0, command=self._revisar_ia).pack(side="left", padx=(0, 24))
         tk.Label(opciones2, text="Máx. páginas (sitemaps y listas)", font=self.f["texto"], bg=PANEL, fg=TENUE).pack(side="left")
         self.v_max = tk.StringVar(value="50")
         tk.Spinbox(opciones2, from_=1, to=500, width=5, textvariable=self.v_max, font=self.f["texto"], bg=CAMPO,
@@ -151,6 +155,8 @@ class Ventana:
         self.b_evaluar.pack(side="left")
         self.b_datos = Boton(acciones, "Datos del negocio", self._editar_datos, font=self.f["boton"])
         self.b_datos.pack(side="left", padx=10)
+        self.b_clave = Boton(acciones, "Clave de API", self._editar_clave, font=self.f["boton"])
+        self.b_clave.pack(side="left")
         self.estado = tk.Label(acciones, text="", font=self.f["texto"], bg=PANEL, fg=TENUE)
         self.estado.pack(side="left", padx=8)
 
@@ -229,6 +235,8 @@ class Ventana:
             argv.append("--solo-faq")
         if not self.v_enlaces.get():
             argv.append("--sin-enlaces")
+        if self.v_ia.get():
+            argv.append("--ia")
         return argv
 
     def _evaluar(self):
@@ -315,6 +323,18 @@ class Ventana:
                 return
             ruta = Path(r)
         EditorDatos(self, ruta)
+
+    # ---------- IA ----------
+    def _revisar_ia(self):
+        from . import ia
+        if self.v_ia.get() and not ia.obtener_clave():
+            self.v_ia.set(False)
+            messagebox.showinfo("Falta la clave de API", "Para proponer FAQ con IA hace falta una clave de API de Anthropic. "
+                                "Pulsa «Clave de API» para ponerla.")
+            self._editar_clave(activar_ia=True)
+
+    def _editar_clave(self, activar_ia=False):
+        DialogoClave(self, activar_ia)
 
     def ejecutar(self):
         self.raiz.mainloop()
@@ -416,6 +436,74 @@ class EditorDatos:
         self.app._escribir(f"✓ Datos guardados en {self.ruta.name}\n", "ok")
         if evaluar_de_nuevo:
             self.app._evaluar()
+
+
+class DialogoClave:
+    """Pide la clave de API de Anthropic de quien usa el programa y la guarda en Windows (no en archivos)."""
+
+    def __init__(self, app: Ventana, activar_ia=False):
+        from . import ia
+        self.app, self.ia, self.activar_ia = app, ia, activar_ia
+        v = self.v = tk.Toplevel(app.raiz)
+        v.title("Clave de API de Anthropic")
+        v.configure(bg=FONDO)
+        v.geometry("640x380")
+        v.transient(app.raiz)
+        v.grab_set()
+        f = app.f
+        tk.Label(v, text="Clave de API para la IA", font=f["titulo"], bg=FONDO, fg=TEXTO).pack(pady=(22, 6))
+        tk.Label(v, text="Cada persona usa su propia clave y paga su propio uso. Se guarda en el Administrador de "
+                         "credenciales de Windows de este ordenador, no en ningún archivo.", font=f["texto"], bg=FONDO,
+                 fg=TENUE, wraplength=560, justify="center").pack(padx=30)
+        enlace = tk.Label(v, text="Crear una clave en console.anthropic.com → API keys", font=f["texto"], bg=FONDO,
+                          fg=ACENTO, cursor="hand2")
+        enlace.pack(pady=(8, 14))
+        enlace.bind("<Button-1>", lambda e: webbrowser.open("https://console.anthropic.com/settings/keys"))
+        caja = tk.Frame(v, bg=CAMPO, highlightthickness=1, highlightbackground=BORDE)
+        caja.pack(fill="x", padx=40)
+        self.var = tk.StringVar()
+        self.entrada = tk.Entry(caja, textvariable=self.var, show="•", font=f["texto"], bg=CAMPO, fg=TEXTO,
+                                insertbackground=TEXTO, relief="flat")
+        self.entrada.pack(fill="x", padx=10, pady=8)
+        self.entrada.focus_set()
+        self.entrada.bind("<Return>", lambda e: self.guardar())
+        self.estado = tk.Label(v, text=self._estado_actual(), font=f["texto"], bg=FONDO, fg=TENUE)
+        self.estado.pack(pady=10)
+        pie = tk.Frame(v, bg=FONDO)
+        pie.pack(fill="x", padx=40, pady=(4, 20))
+        Boton(pie, "Comprobar y guardar", self.guardar, primario=True, font=f["boton"]).pack(side="right")
+        Boton(pie, "Borrar la guardada", self.borrar, font=f["boton"]).pack(side="right", padx=10)
+
+    def _estado_actual(self):
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            return "Ahora se usa la clave de la variable ANTHROPIC_API_KEY."
+        g = self.ia.clave_guardada()
+        return f"Hay una clave guardada (termina en …{g[-4:]})." if g else "No hay ninguna clave guardada."
+
+    def guardar(self):
+        clave = self.var.get().strip()
+        if not clave:
+            return
+        self.estado.config(text="Comprobando la clave…", fg=TENUE)
+        self.v.update()
+        error = self.ia.comprobar_clave(clave)
+        if error:
+            self.estado.config(text=error, fg=ACENTO_HOVER)
+            return
+        try:
+            self.ia.guardar_clave(clave)
+        except Exception as ex:
+            self.estado.config(text=f"No se ha podido guardar: {ex}", fg=ACENTO_HOVER)
+            return
+        self.app._escribir("✓ Clave de API guardada. Ya puedes marcar «Proponer FAQ con IA».\n", "ok")
+        if self.activar_ia:
+            self.app.v_ia.set(True)
+        self.v.destroy()
+
+    def borrar(self):
+        self.ia.guardar_clave(None)
+        self.app.v_ia.set(False)
+        self.estado.config(text=self._estado_actual(), fg=TENUE)
 
 
 def abrir(evaluar_main):

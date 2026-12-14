@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 
 from schemafaq import comparar as cmp
 from schemafaq import cuestionario as cu
-from schemafaq import faq, informe, schema
+from schemafaq import faq, ia, informe, schema
 from schemafaq.comun import RAIZ, ComprobadorEnlaces, Hallazgo, cargar_reglas, descargar, guardar_json, leer_entradas
 from schemafaq.extraccion import extraer
 from schemafaq.vocabulario import Vocabulario
@@ -43,6 +43,25 @@ def quitar_repetidos(hs):
     return out
 
 
+def _motivo_ia(ex) -> str:
+    """Error de la IA en lenguaje llano."""
+    try:
+        import anthropic
+    except ImportError:
+        return "falta la librería anthropic (pip install anthropic)."
+    if isinstance(ex, anthropic.AuthenticationError) or "api_key" in str(ex).lower() or "auth" in type(ex).__name__.lower():
+        return "falta la clave de API de Anthropic o no es válida (ponla en la ventana o en ANTHROPIC_API_KEY)."
+    if isinstance(ex, anthropic.PermissionDeniedError):
+        return "la clave de API no tiene permiso para usar la API."
+    if isinstance(ex, anthropic.RateLimitError):
+        return "se ha superado el límite de uso de la API; prueba más tarde."
+    if isinstance(ex, anthropic.APIConnectionError):
+        return "no hay conexión con Anthropic."
+    if isinstance(ex, anthropic.APIStatusError):
+        return f"Anthropic respondió con un error ({ex.status_code}): {ex.message}"
+    return str(ex)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Evalúa el schema y las FAQ de una o varias páginas y propone el JSON-LD corregido.")
     ap.add_argument("entradas", nargs="+", help="URL, archivo .txt con una URL por línea, sitemap .xml o archivo .html local")
@@ -54,6 +73,8 @@ def main(argv=None):
     ap.add_argument("--gsc", help="Búsquedas de Search Console: CSV, o enlace del Google Sheet de seguimiento")
     ap.add_argument("--pestana", default="Datos_GSC", help="Pestaña del Sheet con las búsquedas (por defecto Datos_GSC)")
     ap.add_argument("--comparar", help="Carpeta (o resumen.csv) de un informe anterior para ver qué se ha arreglado")
+    ap.add_argument("--ia", action="store_true",
+                    help="Proponer preguntas nuevas y reescribir respuestas con IA (necesita clave de API de Anthropic)")
     ap.add_argument("--sin-enlaces", action="store_true", help="No comprobar que las URLs e imágenes del marcado respondan")
     ap.add_argument("--max", type=int, default=50, help="Máximo de páginas (sitemaps y listas). Por defecto 50")
     ap.add_argument("--salida", help="Carpeta de salida (por defecto informes/<cliente>-<fecha>)")
@@ -76,6 +97,8 @@ def main(argv=None):
     gsc = faq.leer_gsc(a.gsc, a.pestana) if a.gsc else None
 
     paginas, faqs_por_pagina, cuestionarios = [], {}, {}
+    usar_ia = a.ia and "faq" in modulos
+    coste_ia = 0.0
     dominios = {cu.nombre_cliente(u) for u in urls if u.startswith("http")} or {"local"}
     for i, url in enumerate(urls, 1):
         print(f"[{i}/{len(urls)}] {url}", file=sys.stderr)
@@ -115,6 +138,21 @@ def main(argv=None):
                        "complemento": prop["complemento"], "archivo_complemento": f"{base}-complemento.json" if prop["complemento"] else None,
                        "ajustes": prop["ajustes"], "plugin": prop["plugin"], "cambios": list(dict.fromkeys(prop["cambios"])),
                        "autocomprobacion": schema.comprobar_propuesta(p, prop["completa"], reglas, vocab)})
+        if usar_ia and ia.necesita(p, faqs, hs):
+            print("      IA: redactando preguntas y respuestas…", file=sys.stderr)
+            try:
+                datos = cu.valores(cuestionarios[cliente]) if cliente in cuestionarios else {}
+                res = ia.proponer(p, faqs, hs, datos, reglas)
+                if res:
+                    pg["ia"], pg["archivo_ia"] = res, f"ia-{slug(p.url)}.json"
+                    coste_ia += res["uso"]["coste"]
+            except Exception as ex:
+                motivo = _motivo_ia(ex)
+                pg["ia_error"] = motivo
+                print(f"      IA: {motivo}", file=sys.stderr)
+                if "clave" in motivo or "conexión" in motivo:
+                    usar_ia = False  # no repetir el mismo fallo en cada página
+                    notas.append(f"No se han hecho propuestas con IA: {motivo}")
         pg["hallazgos"] = quitar_repetidos(hs)
         paginas.append(pg)
 
@@ -131,6 +169,10 @@ def main(argv=None):
             guardar_json(salida / pg["archivo_propuesta"], pg["propuesta"])
         if pg.get("complemento"):
             guardar_json(salida / pg["archivo_complemento"], pg["complemento"])
+        if pg.get("ia"):
+            guardar_json(salida / pg["archivo_ia"], pg["ia"])
+    if coste_ia:
+        notas.append(f"Propuestas con IA: coste aproximado {coste_ia:.2f} $ (según los precios de reglas.yaml).")
     for c in cuestionarios:
         ruta_c = cu.ruta_cuestionario(c)
         if ruta_c.exists():
@@ -147,6 +189,8 @@ def main(argv=None):
     if comparacion:
         print(f"Desde el informe anterior: {len(comparacion['arreglados'])} arreglados, {len(comparacion['nuevos'])} nuevos, "
               f"{len(comparacion['siguen'])} siguen.")
+    if coste_ia:
+        print(f"IA: coste aproximado {coste_ia:.2f} $.")
     print(f"Informe: {salida / 'informe.html'}")
     return salida
 
