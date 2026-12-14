@@ -531,7 +531,16 @@ def proponer(p: Pagina, ext: dict, reglas: dict, vocab, datos: dict, faqs: list)
             dir_ = {"@type": "PostalAddress", "streetAddress": v}
             m = CP_RE.search(v)
             if m:
+                # «Calle Mayor 10, 28911 Leganés (Madrid)» -> calle, código postal, localidad y provincia
+                dir_["streetAddress"] = v[:m.start()].strip(" ,") or v
                 dir_["postalCode"] = m.group(0)
+                resto = v[m.end():].strip(" ,")
+                prov = re.search(r"\(([^)]+)\)", resto)
+                loc = re.sub(r"\([^)]*\)", "", resto).strip(" ,")
+                if loc:
+                    dir_["addressLocality"] = loc
+                if prov:
+                    dir_["addressRegion"] = prov.group(1).strip()
             org["address"] = dir_
         elif campo == "geo" and isinstance(v, str) and "," in v:
             lat, lng = [x.strip() for x in v.split(",")[:2]]

@@ -48,6 +48,42 @@ def _direccion_texto(a):
     return ""
 
 
+VIAS = (r"Calle|C/|Avda\.?|Avenida|Av\.|Paseo|P[º°]|Plaza|Pza\.?|Pl\.|Ronda|Camino|Carretera|Ctra\.?|Traves[ií]a|"
+        r"Glorieta|V[ií]a|Pasaje|Pol[ií]gono|Pol\.|Urbanizaci[oó]n|Urb\.|Parque|Gran V[ií]a|Rambla|Carrer|Avinguda|Pla[çc]a|Passeig")
+VIA_RE = re.compile(rf"\b({VIAS})\s", re.I)
+# Palabras que marcan que ya no sigue la dirección (horarios, enlaces, contacto…)
+CORTES = {"como", "cómo", "tel", "tel.", "telefono", "teléfono", "horario", "horarios", "email", "correo", "metro", "bus",
+          "autobus", "autobús", "cercanias", "cercanías", "lunes", "martes", "miercoles", "miércoles", "jueves", "viernes",
+          "sabado", "sábado", "domingo", "lun", "sab", "sáb", "dom", "abierto", "contacto", "whatsapp", "llamar", "ver", "mapa",
+          "aviso", "politica", "política", "cookies", "copyright", "©", "todos", "siguenos", "síguenos"}
+
+
+def direccion_de_texto(texto: str) -> str | None:
+    """Saca «vía + número + código postal + localidad» de un texto (normalmente el pie).
+    Si no hay una vía reconocible antes del código postal, no devuelve nada: mejor pedirla que inventarla."""
+    for m in CP_RE.finditer(texto or ""):
+        antes = texto[max(0, m.start() - 120):m.start()]
+        vias = list(VIA_RE.finditer(antes))
+        if not vias:
+            continue
+        calle = antes[vias[-1].start():].strip(" ,.-|·")
+        if len(calle.split()) > 12:
+            continue
+        loc = []
+        for w in texto[m.end():m.end() + 80].replace(",", " ").split():
+            limpio = w.strip("().,;:-|·")
+            if not limpio or normalizar(limpio) in {normalizar(c) for c in CORTES} or len(loc) >= 4:
+                break
+            if limpio[0].isupper() or (loc and limpio.lower() in ("de", "del", "la", "las", "los", "el")):
+                loc.append(w.strip(",;:-|·") if w.startswith("(") and w.rstrip(",;").endswith(")") else limpio)
+            else:
+                break
+        while loc and loc[-1].lower() in ("de", "del", "la", "las", "los", "el"):
+            loc.pop()
+        return f"{calle}, {m.group(0)}" + (f" {' '.join(loc)}" if loc else "")
+    return None
+
+
 def buscar_datos(p: Pagina, nodos: list, reglas: dict, vocab=None) -> dict:
     """Devuelve {campo: (valor, fuente)} con lo que se encuentra en la página."""
     enc: dict[str, tuple] = {}
@@ -113,11 +149,8 @@ def buscar_datos(p: Pagina, nodos: list, reglas: dict, vocab=None) -> dict:
             m = TEL_RE.search(texto_pie)
             if m and len(re.sub(r"\D", "", m.group(0))) >= 9:
                 poner("telephone", _formatear_tel(m.group(0)), "texto del pie")
-        m = CP_RE.search(texto_pie)
-        if m and "address" not in enc:
-            # Se toma el trozo de texto alrededor del código postal como dirección para confirmar.
-            ini = max(0, texto_pie.rfind(".", 0, m.start()) + 1, m.start() - 90)
-            poner("address", texto_pie[ini:m.end() + 40].strip(" ,.|"), "texto del pie (confirmar)")
+        if "address" not in enc:
+            poner("address", direccion_de_texto(texto_pie), "texto del pie (confirmar)")
     logo = s.select_one(".custom-logo, header img[src*='logo'], img[class*='logo'], img[alt*='logo' i]")
     if logo and logo.get("src"):
         from urllib.parse import urljoin

@@ -174,3 +174,25 @@ def test_url_del_sheet():
     assert url_csv_sheet(u) == "https://docs.google.com/spreadsheets/d/ABC123/export?format=csv&gid=456"
     assert url_csv_sheet("https://docs.google.com/spreadsheets/d/ABC123/edit").endswith("sheet=Datos_GSC")
     assert url_csv_sheet("datos.csv") == "datos.csv"
+
+
+def test_direccion_del_pie_sin_horarios():
+    from schemafaq.cuestionario import direccion_de_texto as d
+    pie = ("Lun-Vie: 6:30 – 21:00 Sáb: 09:00 – 13:00 Dom: 10:00 – 13:00 Dirección Paseo del Ejemplo, 21 28005 "
+           "Arganzuela Cómo llegar Metro: PRÍNCIPE")
+    assert d(pie) == "Paseo del Ejemplo, 21, 28005 Arganzuela"
+    assert d("Calor Sur · Calle Mayor 10, 28911 Leganés (Madrid) · CIF B12345678") == "Calle Mayor 10, 28911 Leganés (Madrid)"
+    assert d("Av. de la Constitución 5, 41001 Sevilla Tel 954000000") == "Av. de la Constitución 5, 41001 Sevilla"
+    assert d("Código 28001 sin ninguna calle delante") is None   # mejor pedirla que inventarla
+
+
+def test_direccion_del_pie_en_la_propuesta(tmp_path):
+    html = (EJ / "inicio-microdatos.html").read_text(encoding="utf-8")
+    html = html.replace('itemscope itemtype="https://schema.org/LocalBusiness"', "").replace(
+        "</body>", "<footer>Horario: Lun-Vie 9:00 – 14:00 Dirección Calle del Horno 3, 28001 Madrid Cómo llegar</footer></body>")
+    pagina = tmp_path / "sin-marcado.html"
+    pagina.write_text(html, encoding="utf-8")
+    s = ejecutar(tmp_path, pagina)
+    prop = json.loads(next(s.glob("propuesta-*.json")).read_text(encoding="utf-8"))
+    dir_ = prop["@graph"][0]["address"]
+    assert dir_ == {"@type": "PostalAddress", "streetAddress": "Calle del Horno 3", "postalCode": "28001", "addressLocality": "Madrid"}
