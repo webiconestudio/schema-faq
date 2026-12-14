@@ -33,6 +33,7 @@ Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de
 - Prueba sin red: `.venv\Scripts\python evaluar.py ejemplos\lista.txt --sin-enlaces --gsc ejemplos\gsc-ejemplo.csv`
 
 ## Decisiones
+- 2026-12-14: también va como quinto módulo («Schema y FAQ») de la app Iconestudio Herramientas (carpeta `codigo`, fuera de este repo): `modulo_schema.py` llama a una copia de `schemafaq/`, `evaluar.py` (como `evaluar_schema.py`), `reglas.yaml` y `cache/`. Al cambiar el evaluador hay que volver a copiar esos archivos allí.
 - 2026-12-14: SE Ranking como fuente de búsquedas por página (volumen y posición) y de preguntas, para no depender del Search Console del cliente; la clave no se valida al guardarla porque cualquier llamada gasta créditos. Los nombres de campos salen de la documentación y falta confirmarlos con una llamada real.
 - 2026-12-14: los nodos del JSON-LD propuesto salen en el orden de `orden_propuesta` (reglas.yaml): empresa, Offer, Service y el resto, a petición del usuario; los subtipos cuentan como su tipo.
 - 2026-12-14: IA opcional con la clave de cada usuario guardada en el Administrador de credenciales de Windows (nunca en el .exe ni en archivos); solo se llama en páginas con FAQ mal formadas o búsquedas sin responder, y sus propuestas van al informe como borrador, no al JSON-LD.
