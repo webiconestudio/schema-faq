@@ -485,6 +485,26 @@ def _rellenar(obj, reglas, vocab, pendientes, hay_euro):
             _rellenar(v, reglas, vocab, pendientes, hay_euro)
 
 
+def ordenar_grafo(grafo: list, reglas: dict, vocab) -> list:
+    """Orden de los nodos según `orden_propuesta` de reglas.yaml (por defecto: empresa, Offer, Service, el resto).
+
+    «empresa» es cualquier tipo de `tipos_empresa`; los demás valen también para sus subtipos
+    (AggregateOffer cuenta como Offer). Dentro de cada grupo se mantiene el orden original."""
+    orden = reglas.get("orden_propuesta") or ["empresa", "Offer", "Service"]
+
+    def grupo(n):
+        tipos = tipos_de(n)
+        for i, o in enumerate(orden):
+            if o == "empresa":
+                if es_empresa(tipos, reglas, vocab):
+                    return i
+            elif any(x == o or (vocab is not None and getattr(vocab, "ok", False) and vocab.es_subtipo(x, o)) for x in tipos):
+                return i
+        return len(orden)
+
+    return sorted(grafo, key=grupo)
+
+
 def proponer(p: Pagina, ext: dict, reglas: dict, vocab, datos: dict, faqs: list) -> tuple[dict, list]:
     nodos = unificar(ext["nodos"])
     raices = [n for n in nodos if n["raiz"]]
@@ -644,6 +664,7 @@ def proponer(p: Pagina, ext: dict, reglas: dict, vocab, datos: dict, faqs: list)
 
     grafo = [grafo[0]] + [a_ref(x) for x in grafo[1:]]
     grafo[0] = {k: (a_ref(v, 1) if not k.startswith("@") else v) for k, v in grafo[0].items()}
+    grafo = ordenar_grafo(grafo, reglas, vocab)
 
     cambios = []
     grafo = [_sanear(n, p, reglas, vocab, cambios) for n in grafo]

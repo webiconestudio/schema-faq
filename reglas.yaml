@@ -372,3 +372,7 @@ ia:
   esfuerzo: medium
   precio_entrada: 4
   precio_salida: 20
+
+# Orden de los nodos en el JSON-LD propuesto (y en el complemento). «empresa» = cualquier tipo de tipos_empresa.
+# Cada tipo incluye sus subtipos (AggregateOffer cuenta como Offer). Lo que no está en la lista va detrás.
+orden_propuesta: [empresa, Offer, Service]

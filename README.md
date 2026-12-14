@@ -95,7 +95,7 @@ En `informes/<cliente>-<fecha>/`:
 - `informe.html`: resumen por página; «Lo primero que arreglar» (las 5 cosas más importantes de cada página);
   hallazgos comunes a varias páginas agrupados en un solo sitio; detalle de cada hallazgo (qué pasa, por qué
   importa, cómo arreglarlo) con las sugerencias plegadas; marcado encontrado, correcciones hechas y propuesta.
-- `propuesta-<pagina>.json`: el JSON-LD completo, corregido y unificado en un solo grafo. Para webs **sin** plugin SEO.
+- `propuesta-<pagina>.json`: el JSON-LD completo, corregido y unificado en un solo grafo. Los nodos van en este orden: empresa (Organization, LocalBusiness…), Offer, Service y el resto (se cambia en `orden_propuesta` de `reglas.yaml`). Para webs **sin** plugin SEO.
 - `propuesta-<pagina>-complemento.json`: solo si la web usa Yoast, Rank Math, All in One SEO o SEOPress. Lleva
   únicamente lo que el plugin no genera (Service, FAQPage, Event…), enlazado con los `@id` del plugin. El informe
   dice además qué completar en los ajustes del plugin y qué bloques duplicados quitar. **No pegues el completo

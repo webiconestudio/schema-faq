@@ -251,3 +251,12 @@ def test_ia_sin_clave_no_rompe(tmp_path, monkeypatch):
     salida = ejecutar(tmp_path, EJ / "calderas.html", "--ia", "--gsc", EJ / "gsc-ejemplo.csv")
     html = (salida / "informe.html").read_text(encoding="utf-8")
     assert "falta la clave de API" in html and not list(salida.glob("ia-*.json"))
+
+
+def test_orden_del_grafo_propuesto():
+    from schemafaq.schema import ordenar_grafo
+    from schemafaq.vocabulario import Vocabulario
+    grafo = [{"@type": "WebPage"}, {"@type": "Service"}, {"@type": "AggregateOffer"}, {"@type": "FAQPage"},
+             {"@type": "Offer"}, {"@type": "ExerciseGym"}, {"@type": "WebSite"}]
+    tipos = [n["@type"] for n in ordenar_grafo(grafo, cargar_reglas(), Vocabulario())]
+    assert tipos == ["ExerciseGym", "AggregateOffer", "Offer", "Service", "WebPage", "FAQPage", "WebSite"]
