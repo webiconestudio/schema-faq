@@ -24,9 +24,11 @@ Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de
 - Instalar: `py -3 -m venv .venv` y `.venv\Scripts\python -m pip install -r requirements.txt`
 - Ejecutar: `.venv\Scripts\python evaluar.py <url|lista.txt|sitemap.xml|archivo.html> [--cliente X] [--gsc datos.csv]`
 - Tests: `.venv\Scripts\python -m pytest` (instalar antes `requirements-dev.txt`)
+- Construir .exe: `powershell -ExecutionPolicy Bypass -File construir-exe.ps1` → `dist\evaluar-schema-faq.exe` (PyInstaller onefile; sin argumentos entra en modo guiado)
 - Prueba sin red: `.venv\Scripts\python evaluar.py ejemplos\lista.txt --sin-enlaces --gsc ejemplos\gsc-ejemplo.csv`
 
 ## Decisiones
+- 2026-12-14: versión .exe con PyInstaller para usarlo sin Python; con el .exe `RAIZ` es la carpeta del .exe y la primera vez se copian `reglas.yaml` y el vocabulario para que sigan siendo editables. El .exe no va a git (21 MB).
 - 2026-12-14: si la web tiene plugin SEO, además del grafo completo se genera un complemento solo con lo que el plugin no da y una lista de ajustes del plugin, porque pegar el completo duplica empresa y página.
 - 2026-12-14: la propuesta se autocomprueba metiéndola en el HTML original (sin el marcado viejo) y pasando `schema.evaluar`; un precio que no se ve queda [PENDIENTE].
 - 2026-12-14: en el informe, las 5 prioridades por página van arriba y lo repetido en varias páginas se agrupa una vez, para que se pueda enseñar al cliente.

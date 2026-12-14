@@ -1,0 +1,16 @@
+# Construye dist\evaluar-schema-faq.exe (un solo archivo, no necesita Python para usarlo).
+# Uso: powershell -ExecutionPolicy Bypass -File construir-exe.ps1
+$ErrorActionPreference = "Stop"
+Set-Location $PSScriptRoot
+.venv\Scripts\python -m pip install -q pyinstaller
+# El vocabulario de schema.org se mete dentro del .exe para que funcione sin descargarlo.
+if (-not (Test-Path cache\schemaorg-current-https.jsonld)) {
+    .venv\Scripts\python -c "from schemafaq.vocabulario import Vocabulario; Vocabulario()"
+}
+.venv\Scripts\python -m PyInstaller --noconfirm --onefile --console --name evaluar-schema-faq `
+    --distpath dist --workpath build --specpath build `
+    --add-data "../reglas.yaml;." --add-data "../cache/schemaorg-current-https.jsonld;cache" `
+    --collect-all extruct --collect-all rdflib --collect-all pyRdfa --collect-all mf2py `
+    --collect-all html_text --collect-all w3lib --collect-submodules schemafaq `
+    evaluar.py
+Write-Host "Listo: dist\evaluar-schema-faq.exe"

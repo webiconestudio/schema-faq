@@ -26,6 +26,23 @@ Git tiene guardada otra cuenta de GitHub: bórrala con
 `"protocol=https`nhost=github.com`n" | git credential reject` y repite el `git pull` entrando con una cuenta
 que tenga acceso al repositorio.
 
+## Versión .exe (sin instalar Python)
+
+`evaluar-schema-faq.exe` es el mismo script en un solo archivo. Ponlo en una carpeta propia
+(por ejemplo `Escritorio\schema-faq-exe\`): la primera vez crea a su lado `reglas.yaml`, `cache\`,
+y después `clientes\` e `informes\`.
+
+- **Doble clic**: pregunta la URL (vale `sc-domain:dominio.com`), el cliente, el CSV/Sheet de Search Console
+  y un informe anterior para comparar. Al terminar abre el informe en el navegador. Intro vacío para salir.
+- **Desde la terminal**, con las mismas opciones que `evaluar.py`:
+  `.\evaluar-schema-faq.exe https://www.cliente.com/ --cliente cliente`
+
+Windows puede avisar con SmartScreen la primera vez («Más información» → «Ejecutar de todas formas»),
+porque el .exe no está firmado. `--renderizar` no funciona en el .exe.
+
+Para construirlo de nuevo tras cambiar el código: `powershell -ExecutionPolicy Bypass -File construir-exe.ps1`
+(deja el resultado en `dist\`).
+
 ## Paso a paso con un cliente
 
 1. **Primer informe**: `.venv\Scripts\python evaluar.py https://www.cliente.com/ --cliente cliente`

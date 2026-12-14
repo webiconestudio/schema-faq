@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import sys
 import unicodedata
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
@@ -13,6 +15,15 @@ import yaml
 from bs4 import BeautifulSoup
 
 RAIZ = Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):
+    # Ejecutable de PyInstaller: los datos (reglas, informes, clientes, cache) van junto al .exe.
+    # La primera vez se sacan del paquete las reglas y el vocabulario, para que se puedan editar.
+    _PAQUETE = Path(getattr(sys, "_MEIPASS", RAIZ))
+    RAIZ = Path(sys.executable).resolve().parent
+    for _rel in ("reglas.yaml", "cache/schemaorg-current-https.jsonld"):
+        if (_PAQUETE / _rel).exists() and not (RAIZ / _rel).exists():
+            (RAIZ / _rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(_PAQUETE / _rel, RAIZ / _rel)
 UA = "schema-faq-evaluador/1.0 (solo lectura)"
 NIVELES = ("Error", "Aviso", "Sugerencia")
 

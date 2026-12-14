@@ -151,5 +151,41 @@ def main(argv=None):
     return salida
 
 
+def modo_guiado():
+    """Sin argumentos (doble clic en el .exe): pide los datos por consola y abre el informe."""
+    import webbrowser
+    print("Evaluador de schema y FAQ (solo lee las webs, no modifica nada)\n")
+    while True:
+        web = input("URL, sitemap o archivo .txt con URLs (vacío para salir): ").strip().strip('"')
+        if not web:
+            return
+        if web.startswith("sc-domain:"):
+            web = "https://" + web.split(":", 1)[1].strip("/") + "/"
+        elif not web.startswith("http") and "." in web and not Path(web).exists():
+            web = "https://" + web
+        argv = [web]
+        cliente = input("Nombre del cliente (Intro = el dominio): ").strip()
+        if cliente:
+            argv += ["--cliente", cliente]
+        gsc = input("CSV o enlace del Sheet de Search Console (Intro = ninguno): ").strip().strip('"')
+        if gsc:
+            argv += ["--gsc", gsc]
+        anterior = input("Carpeta de un informe anterior para comparar (Intro = ninguna): ").strip().strip('"')
+        if anterior:
+            argv += ["--comparar", anterior]
+        print()
+        try:
+            salida = main(argv)
+            webbrowser.open((salida / "informe.html").resolve().as_uri())
+            print("Para usar los datos del negocio, rellena el cuestionario de la carpeta 'clientes' y vuelve a ejecutar.\n")
+        except SystemExit as ex:
+            print(f"\n{ex}\n")
+        except Exception as ex:
+            print(f"\nAlgo ha fallado: {ex}\n")
+
+
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 1 and sys.stdin and sys.stdin.isatty():
+        modo_guiado()
+    else:
+        main()

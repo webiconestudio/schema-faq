@@ -4,3 +4,7 @@ informes/
 clientes/
 __pycache__/
 *.pyc
+dist/
+build/
+build.log
+.pytest_cache/
