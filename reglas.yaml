@@ -376,3 +376,13 @@ ia:
 # Orden de los nodos en el JSON-LD propuesto (y en el complemento). «empresa» = cualquier tipo de tipos_empresa.
 # Cada tipo incluye sus subtipos (AggregateOffer cuenta como Offer). Lo que no está en la lista va detrás.
 orden_propuesta: [empresa, Offer, Service]
+
+# Datos de SE Ranking (--seranking). Cada persona usa su propia clave de API de SE Ranking.
+# base: base de datos de país (es, us, uk, fr, de, it, pt…). busquedas: cuántas búsquedas por página (100 créditos
+# por página). preguntas: cuántas preguntas sobre el tema (10 créditos cada una; 0 para no pedirlas).
+# semilla: palabra clave para las preguntas; vacía = la búsqueda que más tráfico trae a la página.
+seranking:
+  base: es
+  busquedas: 100
+  preguntas: 10
+  semilla: ""

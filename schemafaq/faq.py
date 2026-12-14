@@ -222,13 +222,18 @@ def evaluar(p: Pagina, nodos: list, reglas: dict, gsc: list | None = None) -> tu
                 sin_respuesta.append(g)
         sin_respuesta.sort(key=lambda g: -g.get("impresiones", 0))
         for g in sin_respuesta[:10]:
-            extra = f" ({g['impresiones']} impresiones)" if g.get("impresiones") else ""
+            if g.get("fuente", "").startswith("SE Ranking"):
+                pos = f", la página está en la posición {g['posicion']}" if g.get("posicion") else ""
+                extra = f" ({g.get('volumen', 0)} búsquedas al mes{pos}, según {g['fuente']})"
+            else:
+                extra = f" ({g['impresiones']} impresiones)" if g.get("impresiones") else ""
             h("Sugerencia", "Búsquedas", f"La gente busca «{g['busqueda']}»{extra} y la página no lo responde en sus FAQ.",
-              "Son preguntas reales de los usuarios según Search Console: responderlas atrae ese tráfico y las citas de IA.",
+              "Son preguntas reales de los usuarios (Search Console o SE Ranking): responderlas atrae ese tráfico y las citas de IA.",
               "Añadir una pregunta frecuente que responda a esa búsqueda.")
         if not filas:
-            h("Sugerencia", "Búsquedas", "No hay búsquedas de Search Console para esta URL en el archivo indicado.",
-              "Sin ese cruce no se puede saber si faltan preguntas.", "Comprobar que la URL coincide con la del Sheet.")
+            h("Sugerencia", "Búsquedas", "No hay búsquedas para esta URL (ni en el archivo de Search Console ni en SE Ranking).",
+              "Sin ese cruce no se puede saber si faltan preguntas.",
+              "Comprobar que la URL coincide con la del Sheet, o que la página posiciona por alguna búsqueda.")
     return H, visibles
 
 

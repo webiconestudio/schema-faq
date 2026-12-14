@@ -2,7 +2,7 @@
 Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de una web, genera un informe HTML/CSV y propone el JSON-LD corregido.
 
 ## Stack
-- anthropic + keyring (solo para `--ia`; la clave la pone cada usuario)
+- anthropic + keyring (solo para `--ia`; la clave la pone cada usuario); requests para la API de SE Ranking (`--seranking`)
 - Python 3.10+ (probado con 3.15) en `.venv`
 - extruct (microdatos y RDFa), BeautifulSoup + lxml, requests, PyYAML
 - Playwright opcional (`--renderizar`)
@@ -20,6 +20,7 @@ Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de
 - `schemafaq/ventana.py`: ventana tkinter con el estilo de Iconestudio Herramientas (fondo #16161b, paneles #212128, acento #e0014d); llama a `evaluar.main()` en un hilo y trae `EditorDatos` para el cuestionario. Se abre sin argumentos.
 - `recursos/`: `crear_icono.py` genera `icono.ico` (sin Pillow) para el .exe y la ventana.
 - `schemafaq/ia.py`: `--ia`. Claude (modelo en `reglas.yaml` → `ia`) con `beta.messages.parse` + Pydantic, fallbacks por defecto; `_sin_inventar` cambia por [PENDIENTE] las cifras que no están en la página o el cuestionario. Clave: `ANTHROPIC_API_KEY` → keyring (servicio `iconestudio-schema-faq`) → `ant auth login`.
+- `schemafaq/seranking.py`: `--seranking`. Data API (`https://api.seranking.com`, cabecera `Authorization: Token …`): `/v1/domain/keywords` (búsquedas de la URL) y `/v1/keywords/questions`; se convierten en filas como las de Search Console para la capa 3 de FAQ. Clave: `SERANKING_API_KEY` → keyring (`iconestudio-schema-faq` / `seranking-api-key`). Ajustes en `reglas.yaml` → `seranking`.
 - `schemafaq/comparar.py`: `--comparar` con un `resumen.csv` anterior → `comparacion.csv`.
 - `tests/test_evaluador.py`: pytest sobre `ejemplos/`; `SCHEMAFAQ_CLIENTES` desvía los cuestionarios a una carpeta temporal.
 - Salidas en `informes/` y cuestionarios en `clientes/` (ambos fuera de git, son datos de clientes).
@@ -32,6 +33,7 @@ Script de terminal que revisa el schema (JSON-LD, microdatos, RDFa) y las FAQ de
 - Prueba sin red: `.venv\Scripts\python evaluar.py ejemplos\lista.txt --sin-enlaces --gsc ejemplos\gsc-ejemplo.csv`
 
 ## Decisiones
+- 2026-12-14: SE Ranking como fuente de búsquedas por página (volumen y posición) y de preguntas, para no depender del Search Console del cliente; la clave no se valida al guardarla porque cualquier llamada gasta créditos. Los nombres de campos salen de la documentación y falta confirmarlos con una llamada real.
 - 2026-12-14: los nodos del JSON-LD propuesto salen en el orden de `orden_propuesta` (reglas.yaml): empresa, Offer, Service y el resto, a petición del usuario; los subtipos cuentan como su tipo.
 - 2026-12-14: IA opcional con la clave de cada usuario guardada en el Administrador de credenciales de Windows (nunca en el .exe ni en archivos); solo se llama en páginas con FAQ mal formadas o búsquedas sin responder, y sus propuestas van al informe como borrador, no al JSON-LD.
 - 2026-12-14: interfaz con tkinter (viene con Python y PyInstaller la empaqueta sin más) copiando el estilo de la app Iconestudio Herramientas; el .exe es de ventana y con argumentos se engancha a la consola de quien lo lanza (`AttachConsole`).

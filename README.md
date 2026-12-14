@@ -83,6 +83,7 @@ Para construirlo de nuevo tras cambiar el código: `powershell -ExecutionPolicy 
 | `--comparar CARPETA` | Compara con un informe anterior: qué se ha arreglado, qué sigue y qué es nuevo |
 | `--renderizar` | Abre la página con un navegador sin interfaz, para el schema que se inyecta con JavaScript (necesita `pip install playwright` y `playwright install chromium`) |
 | `--ia` | Propone FAQ nuevas (desde Search Console) y reescribe las respuestas mal formadas con IA. Necesita clave de API de Anthropic (ver «Propuestas con IA») |
+| `--seranking` | Trae de SE Ranking las búsquedas por las que posiciona cada página y preguntas sobre su tema, y las cruza con las FAQ (necesita clave de API de SE Ranking, ver «Datos de SE Ranking») |
 | `--sin-enlaces` | No comprueba que URLs e imágenes del marcado respondan 200 (más rápido) |
 | `--max N` | Máximo de páginas en sitemaps y listas (50 por defecto) |
 | `--salida CARPETA` | Dónde dejar el informe (por defecto `informes/<cliente>-<fecha>/`) |
@@ -130,6 +131,27 @@ a CSV y pasa el archivo. Columnas: `url` y `busqueda`; `impresiones` es opcional
 (cómo, cuánto, qué, dónde…) de esa URL que las FAQ de la página no responden.
 Hay un ejemplo en `ejemplos/gsc-ejemplo.csv`.
 
+## Datos de SE Ranking (opcional)
+
+Con `--seranking` (o la casilla «Búsquedas de SE Ranking» de la ventana), para cada página se piden a la API de
+SE Ranking:
+
+- las búsquedas por las que posiciona la URL, con volumen mensual, posición y visitas estimadas;
+- preguntas que busca la gente sobre su tema (con la búsqueda que más tráfico le trae, o la `semilla` de `reglas.yaml`).
+
+Se cruzan con las FAQ igual que las de Search Console: las que tienen forma de pregunta y la página no responde
+salen como sugerencia con su volumen, y con `--ia` la IA redacta esas preguntas. Así no hace falta el Search Console
+del cliente (si lo tienes, se usan los dos). El informe trae una tabla con las búsquedas de cada página.
+
+Gasta créditos de SE Ranking: según su documentación, unos 100 por página para las búsquedas y 10 por cada pregunta
+(10 preguntas por defecto). El informe dice los créditos aproximados. En `reglas.yaml` (`seranking:`) se cambian la
+base de datos de país (`es` por defecto), cuántas búsquedas y preguntas pedir y la semilla.
+
+**Clave de API**: cada persona usa la suya (en SE Ranking, icono API del menú de la izquierda). En la ventana,
+botón «Claves de API» → SE Ranking; se guarda en el Administrador de credenciales de Windows. También vale la
+variable `SERANKING_API_KEY`. No se comprueba al guardarla, para no gastar créditos: si no es válida, lo dice la
+primera evaluación.
+
 ## Propuestas con IA (opcional)
 
 Con `--ia` (o la casilla «Proponer FAQ con IA» de la ventana), en las páginas que lo necesitan la IA redacta:
@@ -143,7 +165,7 @@ sola en el JSON-LD. El modelo, el esfuerzo y los precios para calcular el coste 
 Con Claude Opus 5.5 cuesta unos 0,10-0,20 $ por página que lo necesite; el informe dice el coste aproximado.
 
 **Clave de API**: cada persona usa la suya (se crea en console.anthropic.com → API keys) y paga su uso.
-En la ventana, botón «Clave de API»: la comprueba y la guarda en el Administrador de credenciales de Windows,
+En la ventana, botón «Claves de API»: la comprueba y la guarda en el Administrador de credenciales de Windows,
 no en ningún archivo. También vale la variable `ANTHROPIC_API_KEY` o una sesión de `ant auth login`.
 La clave nunca va en el código, en el .exe ni en git. Sin clave, todo lo demás funciona igual.
 

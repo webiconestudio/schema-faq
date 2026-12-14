@@ -260,3 +260,42 @@ def test_orden_del_grafo_propuesto():
              {"@type": "Offer"}, {"@type": "ExerciseGym"}, {"@type": "WebSite"}]
     tipos = [n["@type"] for n in ordenar_grafo(grafo, cargar_reglas(), Vocabulario())]
     assert tipos == ["ExerciseGym", "AggregateOffer", "Offer", "Service", "WebPage", "FAQPage", "WebSite"]
+
+
+# ------------------------------------------------------------ SE Ranking (sin llamar a la API)
+
+def test_seranking_aporta_busquedas_y_preguntas(tmp_path, monkeypatch):
+    from schemafaq import seranking
+    pedidas = []
+
+    def falso(ruta, params):
+        pedidas.append((ruta, params))
+        if ruta == "/v1/domain/keywords":
+            return [{"keyword": "cambio de caldera leganes", "volume": 320, "position": 4, "traffic": 40},
+                    {"keyword": "cuanto tarda en instalarse una caldera de condensacion", "volume": 90, "position": 12, "traffic": 3}]
+        return {"keywords": [{"keyword": "que caldera de condensacion es mejor para un piso", "volume": 210}]}
+    monkeypatch.setattr(seranking, "_get", falso)
+    salida = ejecutar(tmp_path, EJ / "calderas.html", "--seranking")
+    todo = " | ".join(mensajes(salida))
+    assert "según SE Ranking" in todo and "que caldera de condensacion es mejor para un piso" in todo
+    assert pedidas[0][1]["source"] == "es" and pedidas[1][1]["keyword"] == "cambio de caldera leganes"
+    html = (salida / "informe.html").read_text(encoding="utf-8")
+    assert "Datos de SE Ranking" in html and "créditos" in html
+
+
+def test_seranking_sin_clave_no_rompe(tmp_path, monkeypatch):
+    from schemafaq import seranking
+    monkeypatch.delenv("SERANKING_API_KEY", raising=False)
+    monkeypatch.setattr(seranking, "clave_guardada", lambda: None)
+    salida = ejecutar(tmp_path, EJ / "calderas.html", "--seranking")
+    assert "falta la clave de API de SE Ranking" in (salida / "informe.html").read_text(encoding="utf-8")
+
+
+def test_seranking_errores_en_llano(monkeypatch):
+    from types import SimpleNamespace
+    from schemafaq import seranking
+    monkeypatch.setenv("SERANKING_API_KEY", "clave-de-prueba")
+    for codigo, texto in ((401, "no es válida"), (402, "créditos"), (429, "limitado")):
+        monkeypatch.setattr(seranking.requests, "get", lambda *a, c=codigo, **k: SimpleNamespace(status_code=c, text="", json=dict))
+        with pytest.raises(seranking.ErrorSERanking, match=texto):
+            seranking.busquedas_de_url("https://x.example/", {})

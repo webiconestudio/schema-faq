@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 
 from schemafaq import comparar as cmp
 from schemafaq import cuestionario as cu
-from schemafaq import faq, ia, informe, schema
+from schemafaq import faq, ia, informe, schema, seranking
 from schemafaq.comun import RAIZ, ComprobadorEnlaces, Hallazgo, cargar_reglas, descargar, guardar_json, leer_entradas
 from schemafaq.extraccion import extraer
 from schemafaq.vocabulario import Vocabulario
@@ -75,6 +75,8 @@ def main(argv=None):
     ap.add_argument("--comparar", help="Carpeta (o resumen.csv) de un informe anterior para ver qué se ha arreglado")
     ap.add_argument("--ia", action="store_true",
                     help="Proponer preguntas nuevas y reescribir respuestas con IA (necesita clave de API de Anthropic)")
+    ap.add_argument("--seranking", action="store_true",
+                    help="Traer de SE Ranking las búsquedas de cada página y preguntas sobre su tema (necesita clave de API)")
     ap.add_argument("--sin-enlaces", action="store_true", help="No comprobar que las URLs e imágenes del marcado respondan")
     ap.add_argument("--max", type=int, default=50, help="Máximo de páginas (sitemaps y listas). Por defecto 50")
     ap.add_argument("--salida", help="Carpeta de salida (por defecto informes/<cliente>-<fecha>)")
@@ -98,6 +100,8 @@ def main(argv=None):
 
     paginas, faqs_por_pagina, cuestionarios = [], {}, {}
     usar_ia = a.ia and "faq" in modulos
+    usar_ser = a.seranking and "faq" in modulos
+    conf_ser, creditos_ser = reglas.get("seranking", {}), 0
     coste_ia = 0.0
     dominios = {cu.nombre_cliente(u) for u in urls if u.startswith("http")} or {"local"}
     for i, url in enumerate(urls, 1):
@@ -113,8 +117,22 @@ def main(argv=None):
         ext = extraer(p)
         hs = [h for h in p.hallazgos if h.modulo in modulos]
         faqs = []
+        ser, ser_error, filas_ser = None, None, []
+        if usar_ser:
+            print("      SE Ranking: búsquedas y preguntas…", file=sys.stderr)
+            try:
+                ser = seranking.datos_de_pagina(p.url, conf_ser)
+                creditos_ser += ser["creditos"]
+                filas_ser = seranking.filas_para_faq(p.url, ser)
+            except seranking.ErrorSERanking as ex:
+                ser_error = str(ex)
+                print(f"      SE Ranking: {ex}", file=sys.stderr)
+                if any(x in ser_error for x in ("clave", "créditos", "conexión")):
+                    usar_ser = False  # no repetir el mismo fallo en cada página
+                    notas.append(f"No se han traído datos de SE Ranking: {ser_error}")
+        busquedas = (gsc or []) + filas_ser if (gsc is not None or ser is not None) else None
         if "faq" in modulos:
-            h_faq, faqs = faq.evaluar(p, ext["nodos"], reglas, gsc)
+            h_faq, faqs = faq.evaluar(p, ext["nodos"], reglas, busquedas)
             hs += h_faq
             faqs_por_pagina[p.url] = faqs
         pg = {"url": p.url, "estado": p.estado, "modulos": modulos, "faqs": faqs,
@@ -138,6 +156,10 @@ def main(argv=None):
                        "complemento": prop["complemento"], "archivo_complemento": f"{base}-complemento.json" if prop["complemento"] else None,
                        "ajustes": prop["ajustes"], "plugin": prop["plugin"], "cambios": list(dict.fromkeys(prop["cambios"])),
                        "autocomprobacion": schema.comprobar_propuesta(p, prop["completa"], reglas, vocab)})
+        if ser is not None:
+            pg["seranking"] = ser
+        if ser_error:
+            pg["seranking_error"] = ser_error
         if usar_ia and ia.necesita(p, faqs, hs):
             print("      IA: redactando preguntas y respuestas…", file=sys.stderr)
             try:
@@ -171,6 +193,8 @@ def main(argv=None):
             guardar_json(salida / pg["archivo_complemento"], pg["complemento"])
         if pg.get("ia"):
             guardar_json(salida / pg["archivo_ia"], pg["ia"])
+    if creditos_ser:
+        notas.append(f"SE Ranking: unos {creditos_ser} créditos gastados (según su tabla de precios).")
     if coste_ia:
         notas.append(f"Propuestas con IA: coste aproximado {coste_ia:.2f} $ (según los precios de reglas.yaml).")
     for c in cuestionarios:
@@ -189,6 +213,8 @@ def main(argv=None):
     if comparacion:
         print(f"Desde el informe anterior: {len(comparacion['arreglados'])} arreglados, {len(comparacion['nuevos'])} nuevos, "
               f"{len(comparacion['siguen'])} siguen.")
+    if creditos_ser:
+        print(f"SE Ranking: unos {creditos_ser} créditos.")
     if coste_ia:
         print(f"IA: coste aproximado {coste_ia:.2f} $.")
     print(f"Informe: {salida / 'informe.html'}")

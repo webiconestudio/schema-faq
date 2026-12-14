@@ -85,6 +85,25 @@ def escribir(salida: Path, paginas: list[dict], cliente: str, cuestionarios: dic
                 + (f'<p class="por">Por qué importa: {e(h.porque)}</p>' if h.porque else "")
                 + (f"<p>Cómo arreglarlo: {e(h.arreglo)}</p>" if h.arreglo else "") + "</div>")
 
+    def bloque_ser(pg):
+        if pg.get("seranking_error"):
+            return f'<div class="caja"><b>SE Ranking:</b> no se han podido traer datos: {e(pg["seranking_error"])}</div>'
+        d = pg["seranking"]
+        if not d["busquedas"] and not d["preguntas"]:
+            return '<div class="caja"><b>SE Ranking:</b> la página no posiciona por ninguna búsqueda en esta base de datos.</div>'
+        filas = "".join(f'<tr><td>{e(b["busqueda"])}</td><td class="n">{b["volumen"]}</td>'
+                        f'<td class="n">{b["posicion"] or "—"}</td><td class="n">{b["trafico"]}</td></tr>'
+                        for b in d["busquedas"][:30])
+        tabla = ('<table><tr><th>Búsqueda</th><th>Búsquedas/mes</th><th>Posición</th><th>Visitas/mes (est.)</th></tr>'
+                 + filas + "</table>") if filas else ""
+        pre = ("<h3>Preguntas sobre «" + e(d["semilla"]) + "»</h3><ul class=faq>"
+               + "".join(f'<li>{e(q["busqueda"])} <span class=tipo>({q["volumen"]} búsquedas/mes)</span></li>' for q in d["preguntas"])
+               + "</ul>") if d["preguntas"] else ""
+        mas = f' (se muestran 30 de {len(d["busquedas"])})' if len(d["busquedas"]) > 30 else ""
+        return (f'<details><summary>Datos de SE Ranking: {len(d["busquedas"])} búsquedas y {len(d["preguntas"])} preguntas'
+                f'</summary><div><p class="meta">Búsquedas por las que posiciona esta página{mas}. Las que tienen forma de '
+                'pregunta y no están respondidas en sus FAQ salen arriba como sugerencias.</p>' + tabla + pre + "</div></details>")
+
     def bloque_ia(pg):
         if pg.get("ia_error"):
             return f'<div class="caja"><b>Propuestas con IA:</b> no se han podido hacer: {e(pg["ia_error"])}</div>'
@@ -167,6 +186,8 @@ def escribir(salida: Path, paginas: list[dict], cliente: str, cuestionarios: dic
                     rot = "JSON-LD completo (para webs sin plugin SEO)" if pg.get("plugin") else "JSON-LD propuesto"
                     partes.append(f'<details><summary>{rot} (archivo {e(pg["archivo_propuesta"])})</summary>'
                                   f'<pre>{e(json.dumps(pg["propuesta"], ensure_ascii=False, indent=2))}</pre></details>')
+            if mod == "faq" and (pg.get("seranking") or pg.get("seranking_error")):
+                partes.append(bloque_ser(pg))
             if mod == "faq" and (pg.get("ia") or pg.get("ia_error")):
                 partes.append(bloque_ia(pg))
             if mod == "faq" and pg.get("faqs"):

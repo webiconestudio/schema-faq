@@ -133,6 +133,10 @@ class Ventana:
             tk.Radiobutton(opciones, text=texto, value=valor, variable=self.v_modulo, font=self.f["texto"],
                            bg=PANEL, fg=TEXTO, selectcolor=CAMPO, activebackground=PANEL, activeforeground=TEXTO,
                            highlightthickness=0, bd=0).pack(side="left", padx=(0, 16))
+        self.v_ser = tk.BooleanVar(value=False)
+        tk.Checkbutton(opciones, text="Búsquedas de SE Ranking", variable=self.v_ser, font=self.f["texto"],
+                       bg=PANEL, fg=TEXTO, selectcolor=CAMPO, activebackground=PANEL, activeforeground=TEXTO,
+                       highlightthickness=0, bd=0, command=self._revisar_ser).pack(side="left", padx=(8, 16))
         self.v_enlaces = tk.BooleanVar(value=True)
         opciones2 = tk.Frame(rejilla, bg=PANEL)
         opciones2.grid(row=5, column=1, columnspan=2, sticky="w", pady=(8, 0))
@@ -155,7 +159,7 @@ class Ventana:
         self.b_evaluar.pack(side="left")
         self.b_datos = Boton(acciones, "Datos del negocio", self._editar_datos, font=self.f["boton"])
         self.b_datos.pack(side="left", padx=10)
-        self.b_clave = Boton(acciones, "Clave de API", self._editar_clave, font=self.f["boton"])
+        self.b_clave = Boton(acciones, "Claves de API", self._editar_clave, font=self.f["boton"])
         self.b_clave.pack(side="left")
         self.estado = tk.Label(acciones, text="", font=self.f["texto"], bg=PANEL, fg=TENUE)
         self.estado.pack(side="left", padx=8)
@@ -237,6 +241,8 @@ class Ventana:
             argv.append("--sin-enlaces")
         if self.v_ia.get():
             argv.append("--ia")
+        if self.v_ser.get():
+            argv.append("--seranking")
         return argv
 
     def _evaluar(self):
@@ -330,11 +336,19 @@ class Ventana:
         if self.v_ia.get() and not ia.obtener_clave():
             self.v_ia.set(False)
             messagebox.showinfo("Falta la clave de API", "Para proponer FAQ con IA hace falta una clave de API de Anthropic. "
-                                "Pulsa «Clave de API» para ponerla.")
-            self._editar_clave(activar_ia=True)
+                                "Ponla en el cuadro que se abre ahora.")
+            self._editar_clave(activar="ia")
 
-    def _editar_clave(self, activar_ia=False):
-        DialogoClave(self, activar_ia)
+    def _revisar_ser(self):
+        from . import seranking
+        if self.v_ser.get() and not seranking.obtener_clave():
+            self.v_ser.set(False)
+            messagebox.showinfo("Falta la clave de API", "Para traer las búsquedas de SE Ranking hace falta su clave de API. "
+                                "Ponla en el cuadro que se abre ahora.")
+            self._editar_clave(activar="ser")
+
+    def _editar_clave(self, activar=None):
+        DialogoClaves(self, activar)
 
     def ejecutar(self):
         self.raiz.mainloop()
@@ -438,72 +452,96 @@ class EditorDatos:
             self.app._evaluar()
 
 
-class DialogoClave:
-    """Pide la clave de API de Anthropic de quien usa el programa y la guarda en Windows (no en archivos)."""
+class DialogoClaves:
+    """Claves de API de quien usa el programa (Anthropic para la IA y SE Ranking). Se guardan en el Administrador de
+    credenciales de Windows, no en archivos ni en el .exe."""
 
-    def __init__(self, app: Ventana, activar_ia=False):
-        from . import ia
-        self.app, self.ia, self.activar_ia = app, ia, activar_ia
+    def __init__(self, app: Ventana, activar=None):
+        from . import ia, seranking
+        self.app, self.activar = app, activar
         v = self.v = tk.Toplevel(app.raiz)
-        v.title("Clave de API de Anthropic")
+        v.title("Claves de API")
         v.configure(bg=FONDO)
-        v.geometry("640x380")
+        v.geometry("700x480")
         v.transient(app.raiz)
         v.grab_set()
         f = app.f
-        tk.Label(v, text="Clave de API para la IA", font=f["titulo"], bg=FONDO, fg=TEXTO).pack(pady=(22, 6))
-        tk.Label(v, text="Cada persona usa su propia clave y paga su propio uso. Se guarda en el Administrador de "
+        tk.Label(v, text="Claves de API", font=f["titulo"], bg=FONDO, fg=TEXTO).pack(pady=(22, 6))
+        tk.Label(v, text="Cada persona usa sus propias claves y paga su propio uso. Se guardan en el Administrador de "
                          "credenciales de Windows de este ordenador, no en ningún archivo.", font=f["texto"], bg=FONDO,
-                 fg=TENUE, wraplength=560, justify="center").pack(padx=30)
-        enlace = tk.Label(v, text="Crear una clave en console.anthropic.com → API keys", font=f["texto"], bg=FONDO,
-                          fg=ACENTO, cursor="hand2")
-        enlace.pack(pady=(8, 14))
-        enlace.bind("<Button-1>", lambda e: webbrowser.open("https://console.anthropic.com/settings/keys"))
-        caja = tk.Frame(v, bg=CAMPO, highlightthickness=1, highlightbackground=BORDE)
-        caja.pack(fill="x", padx=40)
-        self.var = tk.StringVar()
-        self.entrada = tk.Entry(caja, textvariable=self.var, show="•", font=f["texto"], bg=CAMPO, fg=TEXTO,
-                                insertbackground=TEXTO, relief="flat")
-        self.entrada.pack(fill="x", padx=10, pady=8)
-        self.entrada.focus_set()
-        self.entrada.bind("<Return>", lambda e: self.guardar())
-        self.estado = tk.Label(v, text=self._estado_actual(), font=f["texto"], bg=FONDO, fg=TENUE)
-        self.estado.pack(pady=10)
-        pie = tk.Frame(v, bg=FONDO)
-        pie.pack(fill="x", padx=40, pady=(4, 20))
-        Boton(pie, "Comprobar y guardar", self.guardar, primario=True, font=f["boton"]).pack(side="right")
-        Boton(pie, "Borrar la guardada", self.borrar, font=f["boton"]).pack(side="right", padx=10)
+                 fg=TENUE, wraplength=600, justify="center").pack(padx=30, pady=(0, 8))
+        self.secciones = {
+            "ia": self._seccion(ia, "IA para proponer FAQ (Anthropic)", "ANTHROPIC_API_KEY",
+                                "Crear una clave en console.anthropic.com → API keys",
+                                "https://console.anthropic.com/settings/keys", ia.comprobar_clave, self.app.v_ia),
+            "ser": self._seccion(seranking, "Búsquedas y preguntas (SE Ranking)", "SERANKING_API_KEY",
+                                 "La clave está en SE Ranking → API (icono API del menú de la izquierda). Ver seranking.com/api",
+                                 "https://seranking.com/api/", None, self.app.v_ser),
+        }
+        if activar in self.secciones:
+            self.secciones[activar]["entrada"].focus_set()
 
-    def _estado_actual(self):
-        if os.environ.get("ANTHROPIC_API_KEY"):
-            return "Ahora se usa la clave de la variable ANTHROPIC_API_KEY."
-        g = self.ia.clave_guardada()
-        return f"Hay una clave guardada (termina en …{g[-4:]})." if g else "No hay ninguna clave guardada."
+    def _seccion(self, modulo, titulo, variable, texto_enlace, url, comprobar, casilla):
+        f = self.app.f
+        marco = tk.Frame(self.v, bg=PANEL, highlightthickness=1, highlightbackground=BORDE)
+        marco.pack(fill="x", padx=30, pady=8)
+        tk.Label(marco, text=titulo, font=f["etiqueta"], bg=PANEL, fg=TEXTO).pack(anchor="w", padx=18, pady=(14, 2))
+        enlace = tk.Label(marco, text=texto_enlace, font=f["texto"], bg=PANEL, fg=ACENTO, cursor="hand2")
+        enlace.pack(anchor="w", padx=18)
+        enlace.bind("<Button-1>", lambda e: webbrowser.open(url))
+        fila = tk.Frame(marco, bg=PANEL)
+        fila.pack(fill="x", padx=18, pady=(8, 4))
+        caja = tk.Frame(fila, bg=CAMPO, highlightthickness=1, highlightbackground=BORDE)
+        caja.pack(side="left", fill="x", expand=True)
+        var = tk.StringVar()
+        entrada = tk.Entry(caja, textvariable=var, show="•", font=f["texto"], bg=CAMPO, fg=TEXTO,
+                           insertbackground=TEXTO, relief="flat")
+        entrada.pack(fill="x", padx=10, pady=7)
+        estado = tk.Label(marco, font=f["texto"], bg=PANEL, fg=TENUE, anchor="w")
+        s = {"modulo": modulo, "variable": variable, "var": var, "entrada": entrada, "estado": estado,
+             "comprobar": comprobar, "casilla": casilla}
+        Boton(fila, "Borrar", lambda: self.borrar(s), font=f["boton"]).pack(side="right", padx=(8, 0))
+        Boton(fila, "Guardar", lambda: self.guardar(s), primario=True, font=f["boton"]).pack(side="right", padx=(8, 0))
+        entrada.bind("<Return>", lambda e: self.guardar(s))
+        estado.pack(fill="x", padx=18, pady=(0, 14))
+        self._estado(s)
+        return s
 
-    def guardar(self):
-        clave = self.var.get().strip()
+    def _estado(self, s, texto=None, color=TENUE):
+        if texto is None:
+            g = s["modulo"].clave_guardada()
+            if os.environ.get(s["variable"]):
+                texto = f"Ahora se usa la clave de la variable {s['variable']}."
+            else:
+                texto = f"Hay una clave guardada (termina en …{g[-4:]})." if g else "No hay ninguna clave guardada."
+        s["estado"].config(text=texto, fg=color)
+
+    def guardar(self, s):
+        clave = s["var"].get().strip()
         if not clave:
             return
-        self.estado.config(text="Comprobando la clave…", fg=TENUE)
-        self.v.update()
-        error = self.ia.comprobar_clave(clave)
-        if error:
-            self.estado.config(text=error, fg=ACENTO_HOVER)
-            return
+        if s["comprobar"]:
+            self._estado(s, "Comprobando la clave…")
+            self.v.update()
+            error = s["comprobar"](clave)
+            if error:
+                self._estado(s, error, ACENTO_HOVER)
+                return
         try:
-            self.ia.guardar_clave(clave)
+            s["modulo"].guardar_clave(clave)
         except Exception as ex:
-            self.estado.config(text=f"No se ha podido guardar: {ex}", fg=ACENTO_HOVER)
+            self._estado(s, f"No se ha podido guardar: {ex}", ACENTO_HOVER)
             return
-        self.app._escribir("✓ Clave de API guardada. Ya puedes marcar «Proponer FAQ con IA».\n", "ok")
-        if self.activar_ia:
-            self.app.v_ia.set(True)
-        self.v.destroy()
+        s["var"].set("")
+        extra = "" if s["comprobar"] else " Se comprobará en la primera evaluación (así no se gastan créditos)."
+        self._estado(s, "✓ Clave guardada." + extra, OK)
+        s["casilla"].set(True)
+        self.app._escribir("✓ Clave de API guardada.\n", "ok")
 
-    def borrar(self):
-        self.ia.guardar_clave(None)
-        self.app.v_ia.set(False)
-        self.estado.config(text=self._estado_actual(), fg=TENUE)
+    def borrar(self, s):
+        s["modulo"].guardar_clave(None)
+        s["casilla"].set(False)
+        self._estado(s)
 
 
 def abrir(evaluar_main):
